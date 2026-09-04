@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hot Wheels Diecast Vault & Resale Portfolio | Live Value Tracker</title>
+  <meta name="description" content="Exclusive Hot Wheels diecast collector vault. Live minimum and maximum resale calculations, appreciation trajectory charts, and detailed 3-5 year valuation forecasts.">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome for icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Application Styles -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-theme">
+  <!-- Background Ambient Glows -->
+  <div class="ambient-glow glow-flame"></div>
+  <div class="ambient-glow glow-cyan"></div>
+  <div class="ambient-glow glow-gold"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand-group">
+        <div class="flame-icon-badge">
+          <i class="fa-solid fa-fire-flame-curved"></i>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">
+            <span class="hw-red">HOT</span><span class="hw-gold">WHEELS</span>
+            <span class="badge-tag">VAULT EDITION</span>
+          </div>
+          <div class="brand-subtitle">COLLECTOR DIECAST PORTFOLIO & RESALE ANALYTICS</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Currency Selector -->
+        <div class="currency-selector" title="Select Display Currency">
+          <i class="fa-solid fa-coins"></i>
+          <select id="currencySelect" aria-label="Select Currency">
+            <option value="USD">USD ($)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option>
+            <option value="INR">INR (₹)</option>
+            <option value="CAD">CAD ($)</option>
+            <option value="AUD">AUD ($)</option>
+          </select>
+        </div>
+
+        <!-- Layout View Toggle -->
+        <div class="view-toggle" role="group" aria-label="View switch">
+          <button id="viewGridBtn" class="btn-toggle active" title="Blister Card Grid">
+            <i class="fa-solid fa-grip"></i>
+          </button>
+          <button id="viewTableBtn" class="btn-toggle" title="Portfolio Spec Sheet">
+            <i class="fa-solid fa-table-list"></i>
+          </button>
+        </div>
+
+        <!-- Quick Export -->
+        <button id="exportPortfolioBtn" class="btn-primary-action">
+          <i class="fa-solid fa-file-arrow-down"></i>
+          <span>Export Vault</span>
+        </button>
+
+        <!-- Add New Car Button -->
+        <button id="openAddCarModalBtn" class="btn-add-car" title="Add New Hot Wheels Casting">
+          <i class="fa-solid fa-circle-plus"></i>
+          <span>Add Car</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Live Portfolio KPI Metrics Bar -->
+    <section class="kpi-section" aria-label="Portfolio Key Performance Indicators">
+      <div class="kpi-grid">
+        <!-- KPI 1: Active Models Count -->
+        <div class="kpi-card highlight-card">
+          <div class="kpi-icon-wrap icon-blue">
+            <i class="fa-solid fa-car-side"></i>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Tracked Castings</span>
+            <div class="kpi-number" id="kpiCount">34 <span class="kpi-subtext">Models</span></div>
+            <div class="kpi-trend positive"><i class="fa-solid fa-shield-check"></i> 100% Mint On Card</div>
+          </div>
+        </div>
+
+        <!-- KPI 2: Original Investment Cost -->
+        <div class="kpi-card">
+          <div class="kpi-icon-wrap icon-slate">
+            <i class="fa-solid fa-receipt"></i>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Total Purchase Cost</span>
+            <div class="kpi-number" id="kpiPurchaseCost">$58.49</div>
+            <div class="kpi-trend neutral"><i class="fa-solid fa-tags"></i> Retail Store Baseline</div>
+          </div>
+        </div>
+
+        <!-- KPI 3: Live Min Resale Value -->
+        <div class="kpi-card">
+          <div class="kpi-icon-wrap icon-cyan">
+            <i class="fa-solid fa-arrow-down-wide-short"></i>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Est. Min Resale</span>
+            <div class="kpi-number text-cyan" id="kpiMinResale">$198.50</div>
+            <div class="kpi-trend positive" id="kpiMinRoi">+239.4% Floor Gain</div>
+          </div>
+        </div>
+
+        <!-- KPI 4: Live Max Resale Value -->
+        <div class="kpi-card">
+          <div class="kpi-icon-wrap icon-flame">
+            <i class="fa-solid fa-arrow-trend-up"></i>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Est. Max Resale</span>
+            <div class="kpi-number text-flame" id="kpiMaxResale">$448.00</div>
+            <div class="kpi-trend positive" id="kpiMaxRoi">+666.0% Peak Gain</div>
+          </div>
+        </div>
+
+        <!-- KPI 5: Median Collection Worth & Net Profit -->
+        <div class="kpi-card kpi-feature">
+          <div class="kpi-icon-wrap icon-gold">
+            <i class="fa-solid fa-gem"></i>
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">Median Vault Valuation</span>
+            <div class="kpi-number text-gold" id="kpiAvgResale">$323.25</div>
+            <div class="kpi-trend positive" id="kpiAvgRoi">
+              <i class="fa-solid fa-chart-line-up"></i> Net Gain: +$264.76 (+452.7%)
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Appreciation Trajectory & Analytics Chart Section -->
+    <section class="analytics-section">
+      <div class="analytics-card">
+        <div class="analytics-header">
+          <div class="analytics-title-group">
+            <div class="section-badge"><i class="fa-solid fa-chart-pie"></i> VALUE PROJECTION ENGINE</div>
+            <h2>Hot Wheels Market Appreciation Trajectory</h2>
+            <p class="analytics-desc">Real-time simulation: Retail Acquisition Baseline &rarr; Secondary Market Resale (Floor to Ceiling) &rarr; 3–5 Year Horizon Appreciation Forecast.</p>
+          </div>
+
+          <!-- Chart Controls -->
+          <div class="chart-tab-controls">
+            <button class="chart-tab active" data-view="portfolio">
+              <i class="fa-solid fa-chart-area"></i> Portfolio Trajectory
+            </button>
+            <button class="chart-tab" data-view="topPerformers">
+              <i class="fa-solid fa-trophy"></i> Top 8 Value Gainers
+            </button>
+            <button class="chart-tab" data-view="categories">
+              <i class="fa-solid fa-layer-group"></i> Category Spread
+            </button>
+          </div>
+        </div>
+
+        <!-- Chart Canvas Container -->
+        <div class="chart-canvas-container">
+          <canvas id="appreciationChart"></canvas>
+        </div>
+
+        <!-- Chart Milestone Highlights -->
+        <div class="projection-milestones">
+          <div class="milestone-pill">
+            <span class="milestone-dot dot-cost"></span>
+            <span class="m-label">Purchase Baseline:</span>
+            <strong id="milestoneCost">$58.49</strong>
+          </div>
+          <div class="milestone-pill">
+            <span class="milestone-dot dot-current"></span>
+            <span class="m-label">Current Median:</span>
+            <strong id="milestoneCurrent">$323.25</strong>
+          </div>
+          <div class="milestone-pill">
+            <span class="milestone-dot dot-3yr"></span>
+            <span class="m-label">3-Year Projected (2027):</span>
+            <strong id="milestone3Yr" class="text-gold">$654.50</strong>
+          </div>
+          <div class="milestone-pill">
+            <span class="milestone-dot dot-5yr"></span>
+            <span class="m-label">5-Year Projected (2029):</span>
+            <strong id="milestone5Yr" class="text-green">$974.00</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filter, Search & Sorting Controls -->
+    <section class="controls-section">
+      <div class="controls-card">
+        <!-- Search Bar -->
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input 
+            type="text" 
+            id="searchInput" 
+            placeholder="Search by car name, make (Toyota, Honda, Porsche...), series, or year..." 
+            aria-label="Search Hot Wheels Collection"
+          >
+          <button id="clearSearchBtn" class="clear-search-btn" title="Clear Search">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div class="filter-pills" id="categoryFilterContainer">
+          <button class="filter-pill active" data-category="all">
+            <span>All Castings</span> <span class="pill-count" id="count-all">34</span>
+          </button>
+          <button class="filter-pill" data-category="jdm">
+            <i class="fa-solid fa-bolt"></i> JDM & Japanese <span class="pill-count" id="count-jdm">6</span>
+          </button>
+          <button class="filter-pill" data-category="exotic">
+            <i class="fa-solid fa-gauge-high"></i> Supercars & Exotics <span class="pill-count" id="count-exotic">8</span>
+          </button>
+          <button class="filter-pill" data-category="muscle">
+            <i class="fa-solid fa-fire"></i> American Muscle <span class="pill-count" id="count-muscle">5</span>
+          </button>
+          <button class="filter-pill" data-category="classic">
+            <i class="fa-solid fa-crown"></i> Vintage & Classics <span class="pill-count" id="count-classic">7</span>
+          </button>
+          <button class="filter-pill" data-category="track">
+            <i class="fa-solid fa-flag-checkered"></i> Formula 1 & Racing <span class="pill-count" id="count-track">2</span>
+          </button>
+          <button class="filter-pill" data-category="original">
+            <i class="fa-solid fa-compass-drafting"></i> HW Originals & Rods <span class="pill-count" id="count-original">6</span>
+          </button>
+        </div>
+
+        <!-- Sorter Dropdown & Result Count -->
+        <div class="sorting-row">
+          <div class="result-feedback">
+            Showing <strong id="displayedCount">34</strong> of 34 Hot Wheels Models
+          </div>
+
+          <div class="sort-controls">
+            <label for="sortSelect"><i class="fa-solid fa-arrow-down-short-wide"></i> Sort By:</label>
+            <select id="sortSelect" aria-label="Sort Collection">
+              <option value="maxResale-desc">Highest Max Resale Value</option>
+              <option value="minResale-desc">Highest Min Resale Value</option>
+              <option value="roi-desc">Highest Appreciation % (ROI)</option>
+              <option value="proj5Yr-desc">Highest 5-Year Projection</option>
+              <option value="name-asc">Alphabetical (A &rarr; Z)</option>
+              <option value="name-desc">Alphabetical (Z &rarr; A)</option>
+              <option value="year-desc">Model Year (Newest First)</option>
+              <option value="year-asc">Model Year (Oldest First)</option>
+              <option value="minResale-asc">Lowest Resale Entry</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Card Grid View (Default) -->
+    <section id="cardGridView" class="collection-grid-view">
+      <div class="car-cards-grid" id="carsGridContainer">
+        <!-- Rendered dynamically via JavaScript -->
+      </div>
+    </section>
+
+    <!-- Table Spec Sheet View -->
+    <section id="tableListView" class="collection-table-view" style="display: none;">
+      <div class="table-container">
+        <table class="specs-table" id="carsTable">
+          <thead>
+            <tr>
+              <th>Model & Casting</th>
+              <th>Make / Brand</th>
+              <th>Series & Category</th>
+              <th>Condition</th>
+              <th>Cost</th>
+              <th>Live Min Resale</th>
+              <th>Live Max Resale</th>
+              <th>Estimated Net Gain</th>
+              <th>3-Yr Projected</th>
+              <th>5-Yr Projected</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="carsTableBody">
+            <!-- Rendered dynamically via JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- No Results Fallback -->
+    <div id="noResultsMsg" class="no-results" style="display: none;">
+      <div class="no-results-icon"><i class="fa-solid fa-magnifying-glass-chart"></i></div>
+      <h3>No matching Hot Wheels found</h3>
+      <p>Try searching for a different car model, make (e.g., Porsche, Honda, Dodge), or reset your filter filters.</p>
+      <button id="resetSearchBtn" class="btn-reset">Reset All Filters</button>
+    </div>
+  </main>
+
+  <!-- Car Inspection Detail Modal -->
+  <div id="carModal" class="modal-backdrop" aria-hidden="true" role="dialog">
+    <div class="modal-window">
+      <button id="closeModalBtn" class="modal-close-btn" aria-label="Close modal">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="modal-body" id="modalContent">
+        <!-- Injected dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Add New Car Modal -->
+  <div id="addCarModal" class="modal-backdrop" aria-hidden="true" role="dialog">
+    <div class="modal-window modal-form-window">
+      <button id="closeAddCarModalBtn" class="modal-close-btn" aria-label="Close add car modal">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="modal-header-form">
+        <div class="flame-icon-badge mini-badge">
+          <i class="fa-solid fa-fire-flame-curved"></i>
+        </div>
+        <div>
+          <h2 class="form-modal-title">Add New Hot Wheels Casting</h2>
+          <p class="form-modal-sub">Expand your collection vault. Resale metrics, category filters, and appreciation charts will update automatically.</p>
+        </div>
+      </div>
+
+      <form id="addCarForm" class="add-car-form">
+        <div class="form-grid">
+          <!-- Row 1: Model Name & Brand -->
+          <div class="form-group full-width">
+            <label for="newCarName"><i class="fa-solid fa-car-side"></i> Hot Wheels Model Name *</label>
+            <input type="text" id="newCarName" required placeholder="e.g. '90 ACURA NSX, NISSAN SKYLINE GT-R R34, CORVETTE C8.R..." autocomplete="off">
+          </div>
+
+          <div class="form-group">
+            <label for="newCarBrand"><i class="fa-solid fa-industry"></i> Brand / Make *</label>
+            <input type="text" id="newCarBrand" required placeholder="e.g. Honda, Nissan, Porsche, Dodge, Ford...">
+          </div>
+
+          <div class="form-group">
+            <label for="newCarYear"><i class="fa-solid fa-calendar"></i> Casting / Model Year *</label>
+            <input type="number" id="newCarYear" required min="1968" max="2030" value="2024">
+          </div>
+
+          <!-- Row 2: Category & Series -->
+          <div class="form-group">
+            <label for="newCarCategory"><i class="fa-solid fa-layer-group"></i> Vault Category *</label>
+            <select id="newCarCategory" required>
+              <option value="jdm">JDM & Japanese Classics</option>
+              <option value="exotic">Supercars & Exotics</option>
+              <option value="muscle">American Muscle</option>
+              <option value="classic">Vintage & Classics</option>
+              <option value="track">Formula 1 & Racing</option>
+              <option value="original">Hot Wheels Originals & Rods</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="newCarSeries"><i class="fa-solid fa-tag"></i> Series / Lineup *</label>
+            <input type="text" id="newCarSeries" required placeholder="e.g. HW J-Imports, HW Exotics, Factory Fresh...">
+          </div>
+
+          <!-- Row 3: Color & Card Type -->
+          <div class="form-group">
+            <label for="newCarColor"><i class="fa-solid fa-palette"></i> Color & Livery</label>
+            <input type="text" id="newCarColor" placeholder="e.g. Metallic Blue / White Racing Stripes" value="Gloss Black / Chrome Accents">
+          </div>
+
+          <div class="form-group">
+            <label for="newCarCardType"><i class="fa-solid fa-box-open"></i> Packaging Type</label>
+            <select id="newCarCardType">
+              <option value="Mainline">Mainline (Standard Blister)</option>
+              <option value="Premium / Real Riders">Premium (Metal/Metal & Real Riders)</option>
+              <option value="Treasure Hunt (TH)">Treasure Hunt (TH Flame Circle)</option>
+              <option value="Super Treasure Hunt (STH)">Super Treasure Hunt (Spectraflame STH)</option>
+              <option value="5-Car Pack Deluxe Box">5-Car Pack Deluxe Box</option>
+              <option value="Silver Series / Semi-Premium">Silver Series / Semi-Premium</option>
+            </select>
+          </div>
+
+          <!-- Row 4: Pricing & Valuation -->
+          <div class="form-group">
+            <label for="newCarPurchase"><i class="fa-solid fa-receipt"></i> Purchase Cost ($) *</label>
+            <input type="number" id="newCarPurchase" required step="0.01" min="0.01" value="1.50">
+          </div>
+
+          <div class="form-group">
+            <label for="newCarMinResale"><i class="fa-solid fa-arrow-down-wide-short text-cyan"></i> Est. Min Resale ($) *</label>
+            <input type="number" id="newCarMinResale" required step="0.01" min="0.50" value="5.00">
+          </div>
+
+          <div class="form-group">
+            <label for="newCarMaxResale"><i class="fa-solid fa-arrow-trend-up text-flame"></i> Est. Max Resale ($) *</label>
+            <input type="number" id="newCarMaxResale" required step="0.01" min="1.00" value="12.00">
+          </div>
+
+          <!-- Auto-calc helper button -->
+          <div class="form-group full-width projection-helper-row">
+            <div class="helper-info">
+              <span><i class="fa-solid fa-wand-magic-sparkles text-gold"></i> Future Projections</span>
+              <button type="button" id="autoCalcProjectionsBtn" class="btn-auto-calc">
+                Auto-Calculate Projections
+              </button>
+            </div>
+            <div class="projection-inputs">
+              <div class="proj-input-group">
+                <label for="newCarProj3Yr">3-Year Projected ($)</label>
+                <input type="number" id="newCarProj3Yr" step="0.01" min="1.00" value="18.00">
+              </div>
+              <div class="proj-input-group">
+                <label for="newCarProj5Yr">5-Year Projected ($)</label>
+                <input type="number" id="newCarProj5Yr" step="0.01" min="1.00" value="26.00">
+              </div>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="form-group full-width">
+            <label for="newCarDesc"><i class="fa-solid fa-file-lines"></i> Collector Commentary / Lore</label>
+            <textarea id="newCarDesc" rows="2" placeholder="Casting designer details, variant notes, collector demand insights..."></textarea>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" id="cancelAddCarBtn" class="btn-secondary">Cancel</button>
+          <button type="submit" id="submitAddCarBtn" class="btn-submit-car">
+            <i class="fa-solid fa-plus-circle"></i> Add To Collection Vault
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <div class="footer-container">
+      <div class="footer-brand">
+        <i class="fa-solid fa-fire-flame-curved hw-red"></i>
+        <span>HOT WHEELS DIECAST COLLECTOR VAULT</span>
+      </div>
+      <p class="footer-note">
+        Valuations derived from recent secondary market averages (eBay sold listings, hobbyist trade exchanges, and collector indices). Actual sale prices may vary based on blister bubble clarity, card edge wear, factory tampo quality, and regional collector demand.
+      </p>
+      <div class="footer-stats">
+        <span><i class="fa-solid fa-box-archive"></i> 34 Verified Models</span>
+        <span>&bull;</span>
+        <span><i class="fa-solid fa-bolt"></i> Real-time Algorithmic Resale Calculation</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="cars-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

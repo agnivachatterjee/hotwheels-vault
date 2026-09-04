@@ -1,0 +1,12 @@
+{
+  "name": "hot-wheels-vault",
+  "version": "1.0.0",
+  "description": "Hot Wheels Diecast Vault & Resale Portfolio Analytics",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "keywords": ["hotwheels", "diecast", "portfolio", "collector"],
+  "author": "",
+  "license": "MIT"
+}
