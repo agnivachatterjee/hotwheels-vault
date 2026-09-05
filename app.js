@@ -19,6 +19,75 @@ let currentSort = "maxResale-desc";
 let currentChartView = "portfolio";
 let appreciationChartInstance = null;
 
+// ==============================================================================
+// LOCAL VAULT AUTHENTICATION & USER SEPARATION ENGINE
+// ==============================================================================
+const LocalAuthManager = {
+  getUsers() {
+    try {
+      const u = localStorage.getItem("hotwheels_vault_users");
+      return u ? JSON.parse(u) : [];
+    } catch (e) {
+      return [];
+    }
+  },
+  saveUsers(users) {
+    localStorage.setItem("hotwheels_vault_users", JSON.stringify(users));
+  },
+  getSession() {
+    try {
+      const s = localStorage.getItem("hotwheels_vault_active_user");
+      return s ? JSON.parse(s) : null;
+    } catch (e) {
+      return null;
+    }
+  },
+  setSession(user) {
+    if (user) {
+      localStorage.setItem("hotwheels_vault_active_user", JSON.stringify(user));
+    } else {
+      localStorage.removeItem("hotwheels_vault_active_user");
+    }
+  },
+  signUp(email, password, displayName) {
+    const users = this.getUsers();
+    const cleanEmail = email.trim().toLowerCase();
+    const existing = users.find(u => u.email.toLowerCase() === cleanEmail);
+    if (existing) {
+      throw new Error("An account with this email address already exists. Please sign in.");
+    }
+    const name = displayName.trim() || cleanEmail.split("@")[0];
+    const newUser = {
+      id: "usr_" + Date.now(),
+      email: cleanEmail,
+      displayName: name,
+      password: btoa(password), // Obfuscate password in local storage
+      createdAt: new Date().toISOString(),
+      tier: "Verified Collector"
+    };
+    users.push(newUser);
+    this.saveUsers(users);
+    this.setSession(newUser);
+    return newUser;
+  },
+  signIn(email, password) {
+    const users = this.getUsers();
+    const cleanEmail = email.trim().toLowerCase();
+    const user = users.find(u => u.email.toLowerCase() === cleanEmail);
+    if (!user) {
+      throw new Error("No vault account found for this email. Click 'Create Account' to register!");
+    }
+    if (user.password !== btoa(password)) {
+      throw new Error("Incorrect password. Please verify your credentials.");
+    }
+    this.setSession(user);
+    return user;
+  },
+  signOut() {
+    this.setSession(null);
+  }
+};
+
 // Authentication & Custom Cars State
 let currentUser = null;
 let customCars = [];
@@ -39,26 +108,32 @@ function getAllCars() {
 
 function saveCustomCars() {
   try {
-    localStorage.setItem("hot_wheels_custom_cars", JSON.stringify(customCars));
+    if (currentUser && !currentUser.isCloud) {
+      // Store under this specific user's private storage key for complete user separation
+      const userCarsKey = `hotwheels_vault_cars_${currentUser.id}`;
+      localStorage.setItem(userCarsKey, JSON.stringify(customCars));
+    } else if (!currentUser) {
+      // Guest shared storage
+      localStorage.setItem("hot_wheels_custom_cars", JSON.stringify(customCars));
+    }
   } catch (e) {
     console.error("Failed to save custom cars", e);
   }
 }
 
-// Sync user-isolated cars from Supabase or fallback to local storage
+// Sync user-isolated cars from Supabase or scoped local storage
 async function syncUserCollection() {
   const client = window.supabaseVault ? window.supabaseVault.getClient() : null;
-  if (currentUser && client) {
+
+  if (currentUser && currentUser.isCloud && client) {
+    // 1. Cloud Supabase Authenticated User
     try {
       const { data, error } = await client
         .from("user_cars")
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (error) {
-        console.warn("Could not fetch cloud vault cars, falling back to local:", error.message);
-        customCars = loadLocalCustomCars();
-      } else if (data) {
+      if (!error && data) {
         customCars = data.map(row => ({
           id: row.id,
           name: row.name,
@@ -80,13 +155,24 @@ async function syncUserCollection() {
           isCustom: true,
           isCloud: true
         }));
+      } else {
+        customCars = loadLocalCustomCars();
       }
     } catch (err) {
-      console.error("Failed to sync cloud collection:", err);
+      console.error("Failed syncing cloud vault:", err);
       customCars = loadLocalCustomCars();
     }
+  } else if (currentUser && !currentUser.isCloud) {
+    // 2. Local Authenticated User: Load from user-isolated key
+    const userCarsKey = `hotwheels_vault_cars_${currentUser.id}`;
+    try {
+      const saved = localStorage.getItem(userCarsKey);
+      customCars = saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      customCars = [];
+    }
   } else {
-    // Guest Mode / Offline
+    // 3. Guest Mode / Default
     customCars = loadLocalCustomCars();
   }
 
@@ -960,7 +1046,7 @@ window.removeCustomCar = async function(event, carId) {
   if (!confirm(`Are you sure you want to remove "${carName}" from your vault collection?`)) return;
 
   const client = window.supabaseVault ? window.supabaseVault.getClient() : null;
-  if (currentUser && client && car && car.isCloud) {
+  if (currentUser && currentUser.isCloud && client && car && car.isCloud) {
     try {
       const { error } = await client.from("user_cars").delete().eq("id", carId);
       if (error) throw error;
@@ -1243,7 +1329,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==========================================================================
-  // AUTHENTICATION & SUPABASE CLOUD SYNC CONTROLLERS
+  // AUTHENTICATION & USER VAULT CONTROLLERS
   // ==========================================================================
 
   const authModal = document.getElementById("authModal");
@@ -1251,6 +1337,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const closeAuthModalBtn = document.getElementById("closeAuthModalBtn");
   const userProfilePill = document.getElementById("userProfilePill");
   const userDisplayName = document.getElementById("userDisplayName");
+  const userAvatar = document.getElementById("userAvatar");
+  const userTierBadge = document.getElementById("userTierBadge");
   const logoutBtn = document.getElementById("logoutBtn");
   const authFeedbackBanner = document.getElementById("authFeedbackBanner");
   const cloudStatusPill = document.getElementById("cloudStatusPill");
@@ -1284,12 +1372,65 @@ document.addEventListener("DOMContentLoaded", () => {
     if (cloudStatusPill && cloudStatusText) {
       if (isConfigured) {
         cloudStatusPill.className = "cloud-status-pill status-ready";
-        cloudStatusText.textContent = currentUser ? "Cloud Connected" : "Supabase Ready";
+        cloudStatusText.textContent = currentUser?.isCloud ? "Supabase Cloud Active" : "Supabase Cloud Ready";
       } else {
-        cloudStatusPill.className = "cloud-status-pill status-warn";
-        cloudStatusText.textContent = "Offline / Local Mode";
+        cloudStatusPill.className = "cloud-status-pill status-ready";
+        cloudStatusText.textContent = currentUser ? "Local Vault Active" : "Local Vault (Ready)";
       }
     }
+  }
+
+  // Unified User Session Updater - Guarantees User Name & Avatar Visibility
+  function handleUserUpdate(user, isCloud = false) {
+    if (user) {
+      const rawName = user.displayName || 
+                      user.user_metadata?.display_name || 
+                      user.user_metadata?.name || 
+                      (user.email ? user.email.split("@")[0] : "Collector");
+
+      // Clean, capitalized display name
+      const cleanName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+
+      currentUser = {
+        id: user.id,
+        email: user.email || `${cleanName.toLowerCase()}@vault.local`,
+        displayName: cleanName,
+        isCloud: isCloud
+      };
+
+      // 1. Explicitly update the User Name in the header
+      if (userDisplayName) {
+        userDisplayName.textContent = cleanName;
+        userDisplayName.title = `Logged in as: ${currentUser.email} (${cleanName})`;
+      }
+
+      // 2. Render Avatar with bold initial letter
+      if (userAvatar) {
+        const initial = cleanName.charAt(0).toUpperCase();
+        userAvatar.innerHTML = `<span style="font-weight: 800; font-size: 0.92rem; color: #fff;">${initial}</span>`;
+      }
+
+      // 3. Render Tier Badge
+      if (userTierBadge) {
+        userTierBadge.innerHTML = isCloud 
+          ? `<i class="fa-solid fa-cloud"></i> Cloud Vault` 
+          : `<i class="fa-solid fa-shield-halved"></i> Collector Vault`;
+      }
+
+      // 4. Toggle Header Elements
+      if (openAuthModalBtn) openAuthModalBtn.style.display = "none";
+      if (userProfilePill) {
+        userProfilePill.style.display = "inline-flex";
+        userProfilePill.style.visibility = "visible";
+      }
+    } else {
+      currentUser = null;
+      if (openAuthModalBtn) openAuthModalBtn.style.display = "inline-flex";
+      if (userProfilePill) userProfilePill.style.display = "none";
+    }
+
+    updateCloudStatus();
+    syncUserCollection();
   }
 
   function openAuthModal(defaultTab = "signin") {
@@ -1366,8 +1507,8 @@ document.addEventListener("DOMContentLoaded", () => {
         window.supabaseVault.saveConfig(url, key);
         updateCloudStatus();
         showAuthBanner("Supabase credentials saved & client re-initialized!", false);
-        showToast("Connected to Supabase Project!", "fa-circle-check");
-        initSupabaseAuth();
+        showToast("Connected to Supabase Cloud!", "fa-circle-check");
+        initAuthEngine();
       } catch (err) {
         showAuthBanner(err.message, true);
       }
@@ -1386,7 +1527,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Sign In Handler
+  // Unified Sign In Handler (Supabase Cloud + Local Vault Fallback)
   if (signInForm) {
     signInForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1396,30 +1537,31 @@ document.addEventListener("DOMContentLoaded", () => {
       const password = document.getElementById("signInPassword").value;
       const submitBtn = document.getElementById("submitSignInBtn");
 
-      if (!window.supabaseVault || !window.supabaseVault.isConfigured()) {
-        showAuthBanner("Supabase credentials not configured yet. Click 'Cloud Settings' to connect your project.", true);
-        return;
-      }
-
-      const client = window.supabaseVault.getClient();
-      if (!client) {
-        showAuthBanner("Supabase client could not be loaded. Please verify project credentials.", true);
-        return;
-      }
-
       submitBtn.disabled = true;
-      submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Authenticating...`;
+      submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Accessing Vault...`;
 
       try {
-        const { data, error } = await client.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const isCloudConfigured = window.supabaseVault && window.supabaseVault.isConfigured();
+        const client = isCloudConfigured ? window.supabaseVault.getClient() : null;
+
+        if (client) {
+          // 1. Authenticate with Supabase Cloud
+          const { data, error } = await client.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          handleUserUpdate(data.user, true);
+          showToast(`🏎️ Welcome back, ${currentUser.displayName}!`, "fa-user-check");
+        } else {
+          // 2. Authenticate with Local Vault
+          const user = LocalAuthManager.signIn(email, password);
+          handleUserUpdate(user, false);
+          showToast(`🏎️ Welcome back, ${user.displayName}!`, "fa-user-check");
+        }
 
         closeAuthModal();
         signInForm.reset();
-        showToast(`🏎️ Welcome back, ${data.user.email}!`, "fa-user-check");
       } catch (err) {
         console.error("Sign in failed:", err);
-        showAuthBanner(err.message || "Failed to sign in. Please verify your credentials.", true);
+        showAuthBanner(err.message || "Failed to sign in. Please verify your email and password.", true);
       } finally {
         submitBtn.disabled = false;
         submitBtn.innerHTML = `<i class="fa-solid fa-bolt"></i> Access My Vault`;
@@ -1427,7 +1569,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Sign Up Handler
+  // Unified Sign Up Handler (Supabase Cloud + Local Vault Fallback)
   if (signUpForm) {
     signUpForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1438,36 +1580,39 @@ document.addEventListener("DOMContentLoaded", () => {
       const password = document.getElementById("signUpPassword").value;
       const submitBtn = document.getElementById("submitSignUpBtn");
 
-      if (!window.supabaseVault || !window.supabaseVault.isConfigured()) {
-        showAuthBanner("Supabase credentials not configured yet. Click 'Cloud Settings' to connect your project.", true);
-        return;
-      }
-
-      const client = window.supabaseVault.getClient();
-      if (!client) {
-        showAuthBanner("Supabase client is not ready. Please verify project credentials.", true);
-        return;
-      }
-
       submitBtn.disabled = true;
       submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...`;
 
       try {
-        const { data, error } = await client.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { display_name: displayName }
-          }
-        });
-        if (error) throw error;
+        const isCloudConfigured = window.supabaseVault && window.supabaseVault.isConfigured();
+        const client = isCloudConfigured ? window.supabaseVault.getClient() : null;
 
-        if (data.user && !data.session) {
-          showAuthBanner("Account registered! Please check your email to verify your account before logging in.", false);
+        if (client) {
+          // 1. Register with Supabase Cloud
+          const { data, error } = await client.auth.signUp({
+            email,
+            password,
+            options: {
+              data: { display_name: displayName }
+            }
+          });
+          if (error) throw error;
+
+          if (data.user && !data.session) {
+            showAuthBanner("Account registered! Please check your email to verify before signing in.", false);
+          } else {
+            handleUserUpdate(data.user, true);
+            closeAuthModal();
+            signUpForm.reset();
+            showToast(`🏎️ Vault created for ${displayName}!`, "fa-champagne-glasses");
+          }
         } else {
+          // 2. Register with Local Vault
+          const user = LocalAuthManager.signUp(email, password, displayName);
+          handleUserUpdate(user, false);
           closeAuthModal();
           signUpForm.reset();
-          showToast(`🏎️ Vault created for ${displayName}!`, "fa-champagne-glasses");
+          showToast(`🏎️ Vault created for ${user.displayName}!`, "fa-champagne-glasses");
         }
       } catch (err) {
         console.error("Sign up failed:", err);
@@ -1483,56 +1628,57 @@ document.addEventListener("DOMContentLoaded", () => {
   if (logoutBtn) {
     logoutBtn.addEventListener("click", async () => {
       const client = window.supabaseVault ? window.supabaseVault.getClient() : null;
-      if (client) {
+      if (currentUser?.isCloud && client) {
         try {
           await client.auth.signOut();
-          showToast("Signed out from Cloud Vault", "fa-right-from-bracket");
         } catch (err) {
-          console.error("Sign out error:", err);
+          console.warn("Cloud sign out note:", err);
         }
       }
+      LocalAuthManager.signOut();
+      handleUserUpdate(null);
+      showToast("Signed out from Collector Vault", "fa-right-from-bracket");
     });
   }
 
-  // Supabase Auth State Observer
-  function initSupabaseAuth() {
+  // Auth Engine Initializer
+  function initAuthEngine() {
     updateCloudStatus();
-    const client = window.supabaseVault ? window.supabaseVault.getClient() : null;
+    const isCloudConfigured = window.supabaseVault && window.supabaseVault.isConfigured();
+    const client = isCloudConfigured ? window.supabaseVault.getClient() : null;
 
-    if (!client) {
-      currentUser = null;
-      if (openAuthModalBtn) openAuthModalBtn.style.display = "inline-flex";
-      if (userProfilePill) userProfilePill.style.display = "none";
-      syncUserCollection();
-      return;
-    }
+    if (client) {
+      // Check active Supabase session
+      client.auth.getSession().then(({ data: { session } }) => {
+        if (session && session.user) {
+          handleUserUpdate(session.user, true);
+        } else {
+          checkLocalSession();
+        }
+      }).catch(() => {
+        checkLocalSession();
+      });
 
-    // Check active session
-    client.auth.getSession().then(({ data: { session } }) => {
-      handleSessionUpdate(session);
-    });
-
-    // Listen for auth state transitions
-    client.auth.onAuthStateChange((_event, session) => {
-      handleSessionUpdate(session);
-    });
-  }
-
-  function handleSessionUpdate(session) {
-    currentUser = session ? session.user : null;
-    updateCloudStatus();
-
-    if (currentUser) {
-      const name = currentUser.user_metadata?.display_name || currentUser.email.split("@")[0];
-      if (userDisplayName) userDisplayName.textContent = name;
-      if (openAuthModalBtn) openAuthModalBtn.style.display = "none";
-      if (userProfilePill) userProfilePill.style.display = "flex";
+      // Listen for cloud session changes
+      client.auth.onAuthStateChange((_event, session) => {
+        if (session && session.user) {
+          handleUserUpdate(session.user, true);
+        } else {
+          checkLocalSession();
+        }
+      });
     } else {
-      if (openAuthModalBtn) openAuthModalBtn.style.display = "inline-flex";
-      if (userProfilePill) userProfilePill.style.display = "none";
+      checkLocalSession();
     }
+  }
 
-    syncUserCollection();
+  function checkLocalSession() {
+    const localUser = LocalAuthManager.getSession();
+    if (localUser) {
+      handleUserUpdate(localUser, false);
+    } else {
+      handleUserUpdate(null);
+    }
   }
 
   // Global ESC Key Close
@@ -1551,7 +1697,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Initialize
-  initSupabaseAuth();
+  initAuthEngine();
   processCollection();
   initChart();
 });
