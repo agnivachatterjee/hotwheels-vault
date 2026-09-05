@@ -17,6 +17,9 @@
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+  <!-- Supabase JS Client CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <!-- Application Styles -->
   <link rel="stylesheet" href="style.css">
 </head>
@@ -77,6 +80,27 @@
           <i class="fa-solid fa-circle-plus"></i>
           <span>Add Car</span>
         </button>
+
+        <!-- User Authentication Header Container -->
+        <div id="authHeaderContainer" class="auth-header-container">
+          <button id="openAuthModalBtn" class="btn-auth-action" title="Sign In or Register with Cloud Vault">
+            <i class="fa-solid fa-user-astronaut"></i>
+            <span>Sign In</span>
+          </button>
+          
+          <div id="userProfilePill" class="user-profile-pill" style="display: none;">
+            <div class="user-avatar" id="userAvatar">
+              <i class="fa-solid fa-user-check"></i>
+            </div>
+            <div class="user-info-text">
+              <span class="user-name" id="userDisplayName">Collector</span>
+              <span class="user-tier-badge" id="userTierBadge"><i class="fa-solid fa-cloud"></i> Cloud Vault</span>
+            </div>
+            <button id="logoutBtn" class="btn-logout" title="Sign Out of Cloud Vault">
+              <i class="fa-solid fa-right-from-bracket"></i>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -449,6 +473,123 @@
     </div>
   </div>
 
+  <!-- Authentication Modal (Sign In / Register / Cloud Sync) -->
+  <div id="authModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" aria-hidden="true">
+    <div class="modal-window auth-dialog">
+      <button class="modal-close-btn" id="closeAuthModalBtn" aria-label="Close Authentication Dialog">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="auth-modal-header">
+        <div class="auth-logo-badge">
+          <i class="fa-solid fa-fire-flame-curved hw-red"></i>
+        </div>
+        <h2 id="authModalTitle" class="auth-modal-title">Collector Vault Cloud Access</h2>
+        <p class="auth-modal-subtitle">Secure multi-device collection isolation powered by Supabase Cloud</p>
+        
+        <!-- Cloud Status Pill -->
+        <div id="cloudStatusPill" class="cloud-status-pill status-ready">
+          <span class="status-dot"></span>
+          <span id="cloudStatusText">Supabase Ready</span>
+        </div>
+      </div>
+
+      <!-- Auth Tabs Switcher -->
+      <div class="auth-tabs" role="tablist">
+        <button class="auth-tab-btn active" data-tab="signin" role="tab" id="tabSignInBtn">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+        <button class="auth-tab-btn" data-tab="signup" role="tab" id="tabSignUpBtn">
+          <i class="fa-solid fa-user-plus"></i> Create Account
+        </button>
+        <button class="auth-tab-btn" data-tab="config" role="tab" id="tabConfigBtn">
+          <i class="fa-solid fa-gear"></i> Cloud Settings
+        </button>
+      </div>
+
+      <!-- Error / Success Banner -->
+      <div id="authFeedbackBanner" class="auth-feedback-banner" style="display: none;"></div>
+
+      <!-- Tab 1: Sign In Form -->
+      <form id="signInForm" class="auth-form active">
+        <div class="form-group full-width">
+          <label for="signInEmail"><i class="fa-solid fa-envelope"></i> Email Address</label>
+          <input type="email" id="signInEmail" placeholder="collector@hotwheels.com" required autocomplete="email">
+        </div>
+
+        <div class="form-group full-width">
+          <label for="signInPassword"><i class="fa-solid fa-lock"></i> Password</label>
+          <div class="password-input-wrapper">
+            <input type="password" id="signInPassword" placeholder="••••••••" required autocomplete="current-password">
+            <button type="button" class="btn-toggle-pwd" data-target="signInPassword" title="Show/Hide password">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="auth-form-footer">
+          <button type="submit" id="submitSignInBtn" class="btn-submit-auth">
+            <i class="fa-solid fa-bolt"></i> Access My Vault
+          </button>
+        </div>
+      </form>
+
+      <!-- Tab 2: Sign Up Form -->
+      <form id="signUpForm" class="auth-form" style="display: none;">
+        <div class="form-group full-width">
+          <label for="signUpEmail"><i class="fa-solid fa-envelope"></i> Email Address</label>
+          <input type="email" id="signUpEmail" placeholder="collector@hotwheels.com" required autocomplete="email">
+        </div>
+
+        <div class="form-group full-width">
+          <label for="signUpDisplayName"><i class="fa-solid fa-id-badge"></i> Collector Handle / Name</label>
+          <input type="text" id="signUpDisplayName" placeholder="e.g. RedlineKing99" required autocomplete="name">
+        </div>
+
+        <div class="form-group full-width">
+          <label for="signUpPassword"><i class="fa-solid fa-lock"></i> Password (min 6 characters)</label>
+          <div class="password-input-wrapper">
+            <input type="password" id="signUpPassword" placeholder="••••••••" minlength="6" required autocomplete="new-password">
+            <button type="button" class="btn-toggle-pwd" data-target="signUpPassword" title="Show/Hide password">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="auth-form-footer">
+          <button type="submit" id="submitSignUpBtn" class="btn-submit-auth btn-gold">
+            <i class="fa-solid fa-user-check"></i> Register Vault Account
+          </button>
+        </div>
+      </form>
+
+      <!-- Tab 3: Supabase Cloud Credentials Configuration -->
+      <form id="supabaseConfigForm" class="auth-form" style="display: none;">
+        <div class="config-instructions">
+          <i class="fa-solid fa-circle-info"></i>
+          <span>Enter your Supabase project API credentials from your Supabase Dashboard: <strong>Project Settings &rarr; API</strong></span>
+        </div>
+
+        <div class="form-group full-width">
+          <label for="supabaseUrlInput"><i class="fa-solid fa-link"></i> Supabase Project URL</label>
+          <input type="url" id="supabaseUrlInput" placeholder="https://your-project.supabase.co">
+        </div>
+
+        <div class="form-group full-width">
+          <label for="supabaseAnonKeyInput"><i class="fa-solid fa-key"></i> Anon Public API Key</label>
+          <textarea id="supabaseAnonKeyInput" rows="3" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
+        </div>
+
+        <div class="auth-form-footer">
+          <button type="button" id="clearConfigBtn" class="btn-secondary">Reset To Defaults</button>
+          <button type="submit" id="saveConfigBtn" class="btn-submit-auth">
+            <i class="fa-solid fa-floppy-disk"></i> Save & Connect Cloud
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
@@ -471,6 +612,7 @@
   </footer>
 
   <!-- Scripts -->
+  <script src="supabase-config.js"></script>
   <script src="cars-data.js"></script>
   <script src="app.js"></script>
 </body>

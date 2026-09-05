@@ -19,15 +19,18 @@ let currentSort = "maxResale-desc";
 let currentChartView = "portfolio";
 let appreciationChartInstance = null;
 
-// Custom Cars Local Persistence State
+// Authentication & Custom Cars State
+let currentUser = null;
 let customCars = [];
-try {
-  const saved = localStorage.getItem("hot_wheels_custom_cars");
-  if (saved) {
-    customCars = JSON.parse(saved);
+
+function loadLocalCustomCars() {
+  try {
+    const saved = localStorage.getItem("hot_wheels_custom_cars");
+    if (saved) return JSON.parse(saved);
+  } catch (e) {
+    console.warn("Could not load custom cars from localStorage", e);
   }
-} catch (e) {
-  console.warn("Could not load custom cars from localStorage", e);
+  return [];
 }
 
 function getAllCars() {
@@ -40,6 +43,55 @@ function saveCustomCars() {
   } catch (e) {
     console.error("Failed to save custom cars", e);
   }
+}
+
+// Sync user-isolated cars from Supabase or fallback to local storage
+async function syncUserCollection() {
+  const client = window.supabaseVault ? window.supabaseVault.getClient() : null;
+  if (currentUser && client) {
+    try {
+      const { data, error } = await client
+        .from("user_cars")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.warn("Could not fetch cloud vault cars, falling back to local:", error.message);
+        customCars = loadLocalCustomCars();
+      } else if (data) {
+        customCars = data.map(row => ({
+          id: row.id,
+          name: row.name,
+          year: row.year,
+          brand: row.brand,
+          series: row.series,
+          category: row.category,
+          color: row.color,
+          cardType: row.card_type,
+          condition: row.condition,
+          purchasePrice: parseFloat(row.purchase_price) || 1.50,
+          minResale: parseFloat(row.min_resale) || 5.00,
+          maxResale: parseFloat(row.max_resale) || 12.00,
+          proj3Yr: parseFloat(row.proj_3yr) || 18.00,
+          proj5Yr: parseFloat(row.proj_5yr) || 26.00,
+          rarity: row.rarity || "Custom Vault Addition",
+          carIcon: row.car_icon || "supra",
+          description: row.description || "",
+          isCustom: true,
+          isCloud: true
+        }));
+      }
+    } catch (err) {
+      console.error("Failed to sync cloud collection:", err);
+      customCars = loadLocalCustomCars();
+    }
+  } else {
+    // Guest Mode / Offline
+    customCars = loadLocalCustomCars();
+  }
+
+  processCollection();
+  initChart();
 }
 
 function updateCategoryPillCounts() {
@@ -901,15 +953,29 @@ function closeAddCarModal() {
 }
 
 // Remove Custom Car Handler
-window.removeCustomCar = function(event, carId) {
+window.removeCustomCar = async function(event, carId) {
   event.stopPropagation();
   const car = customCars.find(c => c.id === carId);
   const carName = car ? car.name : "casting";
   if (!confirm(`Are you sure you want to remove "${carName}" from your vault collection?`)) return;
 
-  customCars = customCars.filter(c => c.id !== carId);
-  saveCustomCars();
-  showToast(`Removed "${carName}" from vault`, "fa-trash-can");
+  const client = window.supabaseVault ? window.supabaseVault.getClient() : null;
+  if (currentUser && client && car && car.isCloud) {
+    try {
+      const { error } = await client.from("user_cars").delete().eq("id", carId);
+      if (error) throw error;
+      customCars = customCars.filter(c => c.id !== carId);
+      showToast(`Removed "${carName}" from cloud vault`, "fa-trash-can");
+    } catch (err) {
+      console.error("Failed to delete cloud car:", err);
+      showToast(`Error deleting car: ${err.message}`, "fa-triangle-exclamation");
+    }
+  } else {
+    customCars = customCars.filter(c => c.id !== carId);
+    saveCustomCars();
+    showToast(`Removed "${carName}" from vault`, "fa-trash-can");
+  }
+
   processCollection();
 };
 
@@ -1064,7 +1130,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Add Car Form Submission
   if (addCarForm) {
-    addCarForm.addEventListener("submit", (e) => {
+    addCarForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = document.getElementById("newCarName").value.trim().toUpperCase();
       const brand = document.getElementById("newCarBrand").value.trim();
@@ -1079,33 +1145,88 @@ document.addEventListener("DOMContentLoaded", () => {
       const proj3Yr = parseFloat(document.getElementById("newCarProj3Yr").value) || (maxResale * 1.55);
       const proj5Yr = parseFloat(document.getElementById("newCarProj5Yr").value) || (maxResale * 2.25);
       const desc = document.getElementById("newCarDesc").value.trim() || `${name} (${year}) added to vault collection.`;
+      const carIcon = category === "track" ? "sauber-f1" : (category === "muscle" ? "charger" : "supra");
 
-      const newCar = {
-        id: "custom-" + Date.now(),
-        name,
-        year,
-        brand,
-        series,
-        category,
-        color,
-        cardType,
-        condition: "Mint On Card (MOC 10/10)",
-        purchasePrice,
-        minResale,
-        maxResale,
-        proj3Yr,
-        proj5Yr,
-        rarity: "Custom Vault Addition",
-        carIcon: category === "track" ? "sauber-f1" : (category === "muscle" ? "charger" : "supra"),
-        description: desc,
-        isCustom: true
-      };
+      const client = window.supabaseVault ? window.supabaseVault.getClient() : null;
+      if (currentUser && client) {
+        try {
+          const payload = {
+            user_id: currentUser.id,
+            name,
+            brand,
+            year,
+            category,
+            series,
+            color,
+            card_type: cardType,
+            condition: "Mint On Card (MOC 10/10)",
+            purchase_price: purchasePrice,
+            min_resale: minResale,
+            max_resale: maxResale,
+            proj_3yr: proj3Yr,
+            proj_5yr: proj5Yr,
+            description: desc,
+            car_icon: carIcon,
+            rarity: "Custom Vault Addition"
+          };
 
-      customCars.unshift(newCar);
-      saveCustomCars();
+          const { data, error } = await client.from("user_cars").insert([payload]).select();
+          if (error) throw error;
+
+          if (data && data.length > 0) {
+            const inserted = data[0];
+            customCars.unshift({
+              id: inserted.id,
+              name: inserted.name,
+              year: inserted.year,
+              brand: inserted.brand,
+              series: inserted.series,
+              category: inserted.category,
+              color: inserted.color,
+              cardType: inserted.card_type,
+              condition: inserted.condition,
+              purchasePrice: parseFloat(inserted.purchase_price),
+              minResale: parseFloat(inserted.min_resale),
+              maxResale: parseFloat(inserted.max_resale),
+              proj3Yr: parseFloat(inserted.proj_3yr),
+              proj5Yr: parseFloat(inserted.proj_5yr),
+              rarity: inserted.rarity,
+              carIcon: inserted.car_icon,
+              description: inserted.description,
+              isCustom: true,
+              isCloud: true
+            });
+          }
+          showToast(`🏎️ Saved "${name}" to your Supabase Cloud Vault!`);
+        } catch (err) {
+          console.error("Cloud insert error:", err);
+          showToast(`Cloud save notice: ${err.message}. Storing in local vault.`, "fa-triangle-exclamation");
+          const newCar = {
+            id: "custom-" + Date.now(),
+            name, year, brand, series, category, color, cardType,
+            condition: "Mint On Card (MOC 10/10)",
+            purchasePrice, minResale, maxResale, proj3Yr, proj5Yr,
+            rarity: "Custom Vault Addition", carIcon, description: desc, isCustom: true
+          };
+          customCars.unshift(newCar);
+          saveCustomCars();
+        }
+      } else {
+        // Guest mode / local storage
+        const newCar = {
+          id: "custom-" + Date.now(),
+          name, year, brand, series, category, color, cardType,
+          condition: "Mint On Card (MOC 10/10)",
+          purchasePrice, minResale, maxResale, proj3Yr, proj5Yr,
+          rarity: "Custom Vault Addition", carIcon, description: desc, isCustom: true
+        };
+        customCars.unshift(newCar);
+        saveCustomCars();
+        showToast(`🏎️ Added "${name}" to your Hot Wheels Vault!`);
+      }
+
       closeAddCarModal();
       addCarForm.reset();
-      showToast(`🏎️ Added "${name}" to your Hot Wheels Vault!`);
       processCollection();
     });
   }
@@ -1121,10 +1242,317 @@ document.addEventListener("DOMContentLoaded", () => {
     processCollection();
   });
 
-  // Export
-  document.getElementById("exportPortfolioBtn").addEventListener("click", exportVaultData);
+  // ==========================================================================
+  // AUTHENTICATION & SUPABASE CLOUD SYNC CONTROLLERS
+  // ==========================================================================
+
+  const authModal = document.getElementById("authModal");
+  const openAuthModalBtn = document.getElementById("openAuthModalBtn");
+  const closeAuthModalBtn = document.getElementById("closeAuthModalBtn");
+  const userProfilePill = document.getElementById("userProfilePill");
+  const userDisplayName = document.getElementById("userDisplayName");
+  const logoutBtn = document.getElementById("logoutBtn");
+  const authFeedbackBanner = document.getElementById("authFeedbackBanner");
+  const cloudStatusPill = document.getElementById("cloudStatusPill");
+  const cloudStatusText = document.getElementById("cloudStatusText");
+
+  // Auth Tabs
+  const authTabBtns = document.querySelectorAll(".auth-tab-btn");
+  const signInForm = document.getElementById("signInForm");
+  const signUpForm = document.getElementById("signUpForm");
+  const supabaseConfigForm = document.getElementById("supabaseConfigForm");
+
+  function showAuthBanner(message, isError = true) {
+    if (!authFeedbackBanner) return;
+    authFeedbackBanner.className = `auth-feedback-banner ${isError ? "error" : "success"}`;
+    authFeedbackBanner.innerHTML = `
+      <i class="fa-solid ${isError ? "fa-circle-exclamation" : "fa-circle-check"}"></i>
+      <span>${message}</span>
+    `;
+    authFeedbackBanner.style.display = "flex";
+  }
+
+  function clearAuthBanner() {
+    if (authFeedbackBanner) {
+      authFeedbackBanner.style.display = "none";
+      authFeedbackBanner.innerHTML = "";
+    }
+  }
+
+  function updateCloudStatus() {
+    const isConfigured = window.supabaseVault && window.supabaseVault.isConfigured();
+    if (cloudStatusPill && cloudStatusText) {
+      if (isConfigured) {
+        cloudStatusPill.className = "cloud-status-pill status-ready";
+        cloudStatusText.textContent = currentUser ? "Cloud Connected" : "Supabase Ready";
+      } else {
+        cloudStatusPill.className = "cloud-status-pill status-warn";
+        cloudStatusText.textContent = "Offline / Local Mode";
+      }
+    }
+  }
+
+  function openAuthModal(defaultTab = "signin") {
+    clearAuthBanner();
+    updateCloudStatus();
+    switchAuthTab(defaultTab);
+    if (authModal) {
+      authModal.classList.add("open");
+      authModal.setAttribute("aria-hidden", "false");
+    }
+  }
+
+  function closeAuthModal() {
+    if (authModal) {
+      authModal.classList.remove("open");
+      authModal.setAttribute("aria-hidden", "true");
+    }
+  }
+
+  function switchAuthTab(tabKey) {
+    clearAuthBanner();
+    authTabBtns.forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.tab === tabKey);
+    });
+
+    if (signInForm) signInForm.style.display = tabKey === "signin" ? "block" : "none";
+    if (signUpForm) signUpForm.style.display = tabKey === "signup" ? "block" : "none";
+    if (supabaseConfigForm) supabaseConfigForm.style.display = tabKey === "config" ? "block" : "none";
+
+    if (tabKey === "config" && window.supabaseVault) {
+      const config = window.supabaseVault.getConfig();
+      const urlInput = document.getElementById("supabaseUrlInput");
+      const keyInput = document.getElementById("supabaseAnonKeyInput");
+      if (urlInput) urlInput.value = config.url || "";
+      if (keyInput) keyInput.value = config.anonKey || "";
+    }
+  }
+
+  authTabBtns.forEach(btn => {
+    btn.addEventListener("click", () => switchAuthTab(btn.dataset.tab));
+  });
+
+  if (openAuthModalBtn) openAuthModalBtn.addEventListener("click", () => openAuthModal("signin"));
+  if (closeAuthModalBtn) closeAuthModalBtn.addEventListener("click", closeAuthModal);
+
+  if (authModal) {
+    authModal.addEventListener("click", (e) => {
+      if (e.target.id === "authModal" || e.target.classList.contains("modal-backdrop")) {
+        closeAuthModal();
+      }
+    });
+  }
+
+  // Password visibility toggle
+  document.querySelectorAll(".btn-toggle-pwd").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.target;
+      const input = document.getElementById(targetId);
+      if (!input) return;
+      const isPwd = input.type === "password";
+      input.type = isPwd ? "text" : "password";
+      btn.innerHTML = `<i class="fa-solid ${isPwd ? "fa-eye-slash" : "fa-eye"}"></i>`;
+    });
+  });
+
+  // Supabase Config Form Handler
+  if (supabaseConfigForm) {
+    supabaseConfigForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const url = document.getElementById("supabaseUrlInput").value.trim();
+      const key = document.getElementById("supabaseAnonKeyInput").value.trim();
+
+      try {
+        window.supabaseVault.saveConfig(url, key);
+        updateCloudStatus();
+        showAuthBanner("Supabase credentials saved & client re-initialized!", false);
+        showToast("Connected to Supabase Project!", "fa-circle-check");
+        initSupabaseAuth();
+      } catch (err) {
+        showAuthBanner(err.message, true);
+      }
+    });
+
+    const clearConfigBtn = document.getElementById("clearConfigBtn");
+    if (clearConfigBtn) {
+      clearConfigBtn.addEventListener("click", () => {
+        window.supabaseVault.clearConfig();
+        document.getElementById("supabaseUrlInput").value = "";
+        document.getElementById("supabaseAnonKeyInput").value = "";
+        updateCloudStatus();
+        showAuthBanner("Credentials reset to defaults.", false);
+        showToast("Reset Supabase credentials", "fa-arrow-rotate-left");
+      });
+    }
+  }
+
+  // Sign In Handler
+  if (signInForm) {
+    signInForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAuthBanner();
+
+      const email = document.getElementById("signInEmail").value.trim();
+      const password = document.getElementById("signInPassword").value;
+      const submitBtn = document.getElementById("submitSignInBtn");
+
+      if (!window.supabaseVault || !window.supabaseVault.isConfigured()) {
+        showAuthBanner("Supabase credentials not configured yet. Click 'Cloud Settings' to connect your project.", true);
+        return;
+      }
+
+      const client = window.supabaseVault.getClient();
+      if (!client) {
+        showAuthBanner("Supabase client could not be loaded. Please verify project credentials.", true);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Authenticating...`;
+
+      try {
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+
+        closeAuthModal();
+        signInForm.reset();
+        showToast(`🏎️ Welcome back, ${data.user.email}!`, "fa-user-check");
+      } catch (err) {
+        console.error("Sign in failed:", err);
+        showAuthBanner(err.message || "Failed to sign in. Please verify your credentials.", true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `<i class="fa-solid fa-bolt"></i> Access My Vault`;
+      }
+    });
+  }
+
+  // Sign Up Handler
+  if (signUpForm) {
+    signUpForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAuthBanner();
+
+      const email = document.getElementById("signUpEmail").value.trim();
+      const displayName = document.getElementById("signUpDisplayName").value.trim() || email.split("@")[0];
+      const password = document.getElementById("signUpPassword").value;
+      const submitBtn = document.getElementById("submitSignUpBtn");
+
+      if (!window.supabaseVault || !window.supabaseVault.isConfigured()) {
+        showAuthBanner("Supabase credentials not configured yet. Click 'Cloud Settings' to connect your project.", true);
+        return;
+      }
+
+      const client = window.supabaseVault.getClient();
+      if (!client) {
+        showAuthBanner("Supabase client is not ready. Please verify project credentials.", true);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...`;
+
+      try {
+        const { data, error } = await client.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { display_name: displayName }
+          }
+        });
+        if (error) throw error;
+
+        if (data.user && !data.session) {
+          showAuthBanner("Account registered! Please check your email to verify your account before logging in.", false);
+        } else {
+          closeAuthModal();
+          signUpForm.reset();
+          showToast(`🏎️ Vault created for ${displayName}!`, "fa-champagne-glasses");
+        }
+      } catch (err) {
+        console.error("Sign up failed:", err);
+        showAuthBanner(err.message || "Failed to register account.", true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `<i class="fa-solid fa-user-check"></i> Register Vault Account`;
+      }
+    });
+  }
+
+  // Logout Handler
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", async () => {
+      const client = window.supabaseVault ? window.supabaseVault.getClient() : null;
+      if (client) {
+        try {
+          await client.auth.signOut();
+          showToast("Signed out from Cloud Vault", "fa-right-from-bracket");
+        } catch (err) {
+          console.error("Sign out error:", err);
+        }
+      }
+    });
+  }
+
+  // Supabase Auth State Observer
+  function initSupabaseAuth() {
+    updateCloudStatus();
+    const client = window.supabaseVault ? window.supabaseVault.getClient() : null;
+
+    if (!client) {
+      currentUser = null;
+      if (openAuthModalBtn) openAuthModalBtn.style.display = "inline-flex";
+      if (userProfilePill) userProfilePill.style.display = "none";
+      syncUserCollection();
+      return;
+    }
+
+    // Check active session
+    client.auth.getSession().then(({ data: { session } }) => {
+      handleSessionUpdate(session);
+    });
+
+    // Listen for auth state transitions
+    client.auth.onAuthStateChange((_event, session) => {
+      handleSessionUpdate(session);
+    });
+  }
+
+  function handleSessionUpdate(session) {
+    currentUser = session ? session.user : null;
+    updateCloudStatus();
+
+    if (currentUser) {
+      const name = currentUser.user_metadata?.display_name || currentUser.email.split("@")[0];
+      if (userDisplayName) userDisplayName.textContent = name;
+      if (openAuthModalBtn) openAuthModalBtn.style.display = "none";
+      if (userProfilePill) userProfilePill.style.display = "flex";
+    } else {
+      if (openAuthModalBtn) openAuthModalBtn.style.display = "inline-flex";
+      if (userProfilePill) userProfilePill.style.display = "none";
+    }
+
+    syncUserCollection();
+  }
+
+  // Global ESC Key Close
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeModal();
+      closeAddCarModal();
+      closeAuthModal();
+    }
+  });
+
+  // Export Portfolio Data
+  const exportBtn = document.getElementById("exportPortfolioBtn");
+  if (exportBtn) {
+    exportBtn.addEventListener("click", exportVaultData);
+  }
 
   // Initialize
+  initSupabaseAuth();
   processCollection();
   initChart();
 });
+
