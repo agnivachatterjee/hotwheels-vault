@@ -115,9 +115,9 @@
             <i class="fa-solid fa-car-side"></i>
           </div>
           <div class="kpi-info">
-            <span class="kpi-label">Tracked Castings</span>
-            <div class="kpi-number" id="kpiCount">34 <span class="kpi-subtext">Models</span></div>
-            <div class="kpi-trend positive"><i class="fa-solid fa-shield-check"></i> 100% Mint On Card</div>
+            <span class="kpi-label">Tracked Collection</span>
+            <div class="kpi-number" id="kpiCount">86 <span class="kpi-subtext">Vehicles</span></div>
+            <div class="kpi-trend positive" id="kpiCountSub"><i class="fa-solid fa-boxes-stacked"></i> 74 Packages (3 Five-Packs)</div>
           </div>
         </div>
 
@@ -127,8 +127,8 @@
             <i class="fa-solid fa-receipt"></i>
           </div>
           <div class="kpi-info">
-            <span class="kpi-label">Total Purchase Cost</span>
-            <div class="kpi-number" id="kpiPurchaseCost">$58.49</div>
+            <span class="kpi-label">Est. Retail Cost</span>
+            <div class="kpi-number" id="kpiPurchaseCost">$138.92</div>
             <div class="kpi-trend neutral"><i class="fa-solid fa-tags"></i> Retail Store Baseline</div>
           </div>
         </div>
@@ -140,8 +140,8 @@
           </div>
           <div class="kpi-info">
             <span class="kpi-label">Est. Min Resale</span>
-            <div class="kpi-number text-cyan" id="kpiMinResale">$198.50</div>
-            <div class="kpi-trend positive" id="kpiMinRoi">+239.4% Floor Gain</div>
+            <div class="kpi-number text-cyan" id="kpiMinResale">$246.00</div>
+            <div class="kpi-trend positive" id="kpiMinRoi">+77% Floor Gain</div>
           </div>
         </div>
 
@@ -152,8 +152,8 @@
           </div>
           <div class="kpi-info">
             <span class="kpi-label">Est. Max Resale</span>
-            <div class="kpi-number text-flame" id="kpiMaxResale">$448.00</div>
-            <div class="kpi-trend positive" id="kpiMaxRoi">+666.0% Peak Gain</div>
+            <div class="kpi-number text-flame" id="kpiMaxResale">$514.00</div>
+            <div class="kpi-trend positive" id="kpiMaxRoi">+270% Peak Gain</div>
           </div>
         </div>
 
@@ -164,9 +164,9 @@
           </div>
           <div class="kpi-info">
             <span class="kpi-label">Median Vault Valuation</span>
-            <div class="kpi-number text-gold" id="kpiAvgResale">$323.25</div>
+            <div class="kpi-number text-gold" id="kpiAvgResale">$380.00</div>
             <div class="kpi-trend positive" id="kpiAvgRoi">
-              <i class="fa-solid fa-chart-line-up"></i> Net Gain: +$264.76 (+452.7%)
+              <i class="fa-solid fa-chart-line-up"></i> Net Gain: +$241.08 (+174%)
             </div>
           </div>
         </div>
@@ -207,22 +207,22 @@
           <div class="milestone-pill">
             <span class="milestone-dot dot-cost"></span>
             <span class="m-label">Purchase Baseline:</span>
-            <strong id="milestoneCost">$58.49</strong>
+            <strong id="milestoneCost">$138.92</strong>
           </div>
           <div class="milestone-pill">
             <span class="milestone-dot dot-current"></span>
             <span class="m-label">Current Median:</span>
-            <strong id="milestoneCurrent">$323.25</strong>
+            <strong id="milestoneCurrent">$380.00</strong>
           </div>
           <div class="milestone-pill">
             <span class="milestone-dot dot-3yr"></span>
-            <span class="m-label">3-Year Projected (2027):</span>
-            <strong id="milestone3Yr" class="text-gold">$654.50</strong>
+            <span class="m-label">3-Year Projected (2029):</span>
+            <strong id="milestone3Yr" class="text-gold">$706.53</strong>
           </div>
           <div class="milestone-pill">
             <span class="milestone-dot dot-5yr"></span>
-            <span class="m-label">5-Year Projected (2029):</span>
-            <strong id="milestone5Yr" class="text-green">$974.00</strong>
+            <span class="m-label">5-Year Projected (2031):</span>
+            <strong id="milestone5Yr" class="text-green">$956.61</strong>
           </div>
         </div>
       </div>
@@ -237,7 +237,7 @@
           <input 
             type="text" 
             id="searchInput" 
-            placeholder="Search by car name, make (Toyota, Honda, Porsche...), series, or year..." 
+            placeholder="Search by car name, make (Ferrari, Toyota, Porsche...), brand (Majorette), 5-pack, series, or year..." 
             aria-label="Search Hot Wheels Collection"
           >
           <button id="clearSearchBtn" class="clear-search-btn" title="Clear Search">
@@ -248,32 +248,32 @@
         <!-- Category Filter Pills -->
         <div class="filter-pills" id="categoryFilterContainer">
           <button class="filter-pill active" data-category="all">
-            <span>All Castings</span> <span class="pill-count" id="count-all">34</span>
+            <span>All Castings</span> <span class="pill-count" id="count-all">86</span>
           </button>
           <button class="filter-pill" data-category="jdm">
-            <i class="fa-solid fa-bolt"></i> JDM & Japanese <span class="pill-count" id="count-jdm">6</span>
+            <i class="fa-solid fa-bolt"></i> JDM & Japanese <span class="pill-count" id="count-jdm">16</span>
           </button>
           <button class="filter-pill" data-category="exotic">
-            <i class="fa-solid fa-gauge-high"></i> Supercars & Exotics <span class="pill-count" id="count-exotic">8</span>
+            <i class="fa-solid fa-gauge-high"></i> Supercars & Exotics <span class="pill-count" id="count-exotic">28</span>
           </button>
           <button class="filter-pill" data-category="muscle">
-            <i class="fa-solid fa-fire"></i> American Muscle <span class="pill-count" id="count-muscle">5</span>
+            <i class="fa-solid fa-fire"></i> American Muscle <span class="pill-count" id="count-muscle">11</span>
           </button>
           <button class="filter-pill" data-category="classic">
-            <i class="fa-solid fa-crown"></i> Vintage & Classics <span class="pill-count" id="count-classic">7</span>
+            <i class="fa-solid fa-crown"></i> Vintage & Classics <span class="pill-count" id="count-classic">17</span>
           </button>
           <button class="filter-pill" data-category="track">
-            <i class="fa-solid fa-flag-checkered"></i> Formula 1 & Racing <span class="pill-count" id="count-track">2</span>
+            <i class="fa-solid fa-flag-checkered"></i> Formula 1 & Racing <span class="pill-count" id="count-track">7</span>
           </button>
           <button class="filter-pill" data-category="original">
-            <i class="fa-solid fa-compass-drafting"></i> HW Originals & Rods <span class="pill-count" id="count-original">6</span>
+            <i class="fa-solid fa-compass-drafting"></i> HW Originals & Rods <span class="pill-count" id="count-original">7</span>
           </button>
         </div>
 
         <!-- Sorter Dropdown & Result Count -->
         <div class="sorting-row">
           <div class="result-feedback">
-            Showing <strong id="displayedCount">34</strong> of 34 Hot Wheels Models
+            Showing <strong id="displayedCount">86</strong> of <span id="totalCount">86</span> Diecast Vehicles
           </div>
 
           <div class="sort-controls">
@@ -604,7 +604,7 @@
         Valuations derived from recent secondary market averages (eBay sold listings, hobbyist trade exchanges, and collector indices). Actual sale prices may vary based on blister bubble clarity, card edge wear, factory tampo quality, and regional collector demand.
       </p>
       <div class="footer-stats">
-        <span><i class="fa-solid fa-box-archive"></i> 34 Verified Models</span>
+        <span id="footerStatsCount"><i class="fa-solid fa-box-archive"></i> 86 Vehicles (74 Packages)</span>
         <span>&bull;</span>
         <span><i class="fa-solid fa-bolt"></i> Real-time Algorithmic Resale Calculation</span>
       </div>

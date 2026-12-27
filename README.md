@@ -8,9 +8,9 @@ A luxury, dark-themed Hot Wheels collector portfolio tracker with real-time valu
 
 ## ✨ Features
 
-- 🏎️ **Full 34-Car Collection**: Complete curated catalog of modern exotics, JDM icons, muscle legends, and Formula 1 team cars.
-- 💰 **Live Resale Valuations**: Real-time minimum, maximum, and average market price tracking with portfolio aggregate KPIs.
-- 🌍 **Multi-Currency Engine**: Live conversions across USD ($), EUR (€), GBP (£), INR (₹), CAD ($), and AUD ($).
+- 🏎️ **Full 86-Vehicle Collection (74 Packages)**: Complete curated catalog of 85 Hot Wheels + 1 Majorette diecast vehicles—including Ferrari, Formula 1, JDM icons, American muscle, vintage classics, and 3 sealed 5-packs (Ferrari 5-Pack 2026, Formula 1 5-Pack 2025, HW Motor Show 5-Pack) with zero double-counting.
+- 💰 **Live Resale Valuations**: Real-time minimum, maximum, and median market price tracking with exact INR Indian-market ranges alongside USD (`$246.00 – $514.00` / `₹23,876 – ₹42,420`) and portfolio aggregate KPIs.
+- 🌍 **Multi-Currency Engine**: Native USD and INR valuations plus live conversions across EUR (€), GBP (£), CAD ($), and AUD ($).
 - 📈 **Valuation Visualizer**: Interactive Chart.js projection analytics toggling between Top Gainers and Portfolio Value Trajectories.
 - 🔍 **Dynamic Filtering & Search**: Instant real-time search and filtering by series (JDM, Exotics, Muscle, Formula 1, Classics).
 - ➕ **Custom Car Addition**: Add your own models to the vault with full local storage (`localStorage`) persistence and deletion options.

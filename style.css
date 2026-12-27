@@ -112,6 +112,7 @@ body {
 .text-flame { color: var(--hw-flame); }
 .text-gold { color: var(--hw-gold); }
 .text-green { color: var(--hw-green); }
+.text-muted { color: var(--text-muted); }
 
 /* App Header */
 .app-header {
@@ -730,6 +731,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.4rem;
 }
 
 .series-badge {
@@ -741,6 +743,11 @@ body {
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.1);
   color: var(--text-secondary);
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .category-tag-badge {
@@ -750,6 +757,8 @@ body {
   letter-spacing: 0.5px;
   padding: 2px 6px;
   border-radius: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* Category Specific Colors */
@@ -826,6 +835,62 @@ body {
   backdrop-filter: blur(4px);
 }
 
+.stamp-pack {
+  background: linear-gradient(135deg, rgba(255, 183, 3, 0.35), rgba(255, 40, 0, 0.35));
+  border-color: rgba(255, 183, 3, 0.55);
+  color: #fde68a;
+}
+
+.stamp-pack-member {
+  background: rgba(0, 240, 255, 0.18);
+  border-color: rgba(0, 240, 255, 0.4);
+  color: #a5f3fc;
+}
+
+.stamp-premium {
+  background: linear-gradient(135deg, rgba(255, 183, 3, 0.4), rgba(180, 83, 9, 0.45));
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef08a;
+}
+
+.stamp-silver {
+  background: linear-gradient(135deg, rgba(203, 213, 225, 0.28), rgba(100, 116, 139, 0.35));
+  border-color: rgba(226, 232, 240, 0.5);
+  color: #f1f5f9;
+}
+
+.stamp-alt-brand {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.35), rgba(0, 240, 255, 0.3));
+  border-color: rgba(192, 132, 252, 0.55);
+  color: #f3e8ff;
+}
+
+.card-pricing-bundled {
+  border-style: dashed;
+  border-color: rgba(0, 240, 255, 0.25);
+}
+
+.resale-bundled-val {
+  font-size: 0.98rem;
+  color: #a5f3fc;
+}
+
+.badge-pack {
+  background: rgba(0, 240, 255, 0.14);
+  color: var(--hw-cyan);
+  border-color: rgba(0, 240, 255, 0.35);
+}
+
+.bundled-subnote {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.bundled-subnote strong {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+}
+
 /* Card Content Details */
 .card-details {
   padding: 1rem 1.15rem 1.25rem;
@@ -895,16 +960,19 @@ body {
 
 .resale-numbers-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .resale-range-val {
   font-family: var(--font-mono);
-  font-size: 1.3rem;
+  font-size: 1.12rem;
   font-weight: 800;
   color: #fff;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
 }
 
 .roi-badge {

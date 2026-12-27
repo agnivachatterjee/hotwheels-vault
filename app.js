@@ -219,153 +219,229 @@ function showToast(message, icon = "fa-fire-flame-curved") {
   }, 3500);
 }
 
+// Exact currency-aware value lookup (uses native INR market values when available)
+function getCarValue(car, field) {
+  if (currentCurrency === "INR") {
+    const inrKey = `${field}INR`;
+    if (typeof car[inrKey] === "number") {
+      return car[inrKey];
+    }
+  }
+  const conf = CURRENCIES[currentCurrency] || CURRENCIES.USD;
+  return (car[field] || 0) * conf.rate;
+}
+
+function getCarAvgValue(car) {
+  return (getCarValue(car, "minResale") + getCarValue(car, "maxResale")) / 2;
+}
+
+function getPackRangeValues(car) {
+  if (!car.packValuation) return null;
+  if (currentCurrency === "INR" && typeof car.packValuation.minINR === "number") {
+    return { min: car.packValuation.minINR, max: car.packValuation.maxINR };
+  }
+  const conf = CURRENCIES[currentCurrency] || CURRENCIES.USD;
+  return {
+    min: car.packValuation.minUSD * conf.rate,
+    max: car.packValuation.maxUSD * conf.rate
+  };
+}
+
+function formatMoney(val) {
+  const conf = CURRENCIES[currentCurrency] || CURRENCIES.USD;
+  if (conf.precision === 0) {
+    return `${conf.symbol}${Math.round(val).toLocaleString()}`;
+  }
+  return `${conf.symbol}${val.toFixed(2)}`;
+}
+
+// Smart Color Resolver for 86-vehicle catalog (prefers primary color before '/' or '(')
+function resolveCarColors(colorStr = "") {
+  const matchColor = (c) => {
+    if (c.includes("dark red") || c.includes("maroon")) return { primary: "#991b1b", secondary: "#450a0a", accent: "#f87171" };
+    if (c.includes("lime")) return { primary: "#84cc16", secondary: "#365314", accent: "#facc15" };
+    if (c.includes("mint")) return { primary: "#34d399", secondary: "#065f46", accent: "#ecfdf5" };
+    if (c.includes("burnt orange")) return { primary: "#c2410c", secondary: "#7c2d12", accent: "#fb923c" };
+    if (c.includes("copper") || c.includes("bronze")) return { primary: "#b45309", secondary: "#451a03", accent: "#f59e0b" };
+    if (c.includes("brown")) return { primary: "#78350f", secondary: "#292524", accent: "#d97706" };
+    if (c.includes("dark teal") || c.includes("dark green")) return { primary: "#065f46", secondary: "#022c22", accent: "#2dd4bf" };
+    if (c.includes("teal") || c.includes("cyan") || c.includes("turquoise")) return { primary: "#0891b2", secondary: "#083344", accent: "#22d3ee" };
+    if (c.includes("dark blue") || c.includes("navy")) return { primary: "#1e3a8a", secondary: "#0f172a", accent: "#facc15" };
+    if (c.includes("light blue")) return { primary: "#38bdf8", secondary: "#0369a1", accent: "#f8fafc" };
+    if (c.includes("metallic green")) return { primary: "#059669", secondary: "#022c22", accent: "#6ee7b7" };
+    if (c.includes("green")) return { primary: "#16a34a", secondary: "#052e16", accent: "#4ade80" };
+    if (c.includes("metallic gold") || c.includes("gold")) return { primary: "#ca8a04", secondary: "#422006", accent: "#fde047" };
+    if (c.includes("pink")) return { primary: "#ec4899", secondary: "#831843", accent: "#f9a8d4" };
+    if (c.includes("purple")) return { primary: "#7e22ce", secondary: "#3b0764", accent: "#d8b4fe" };
+    if (c.includes("tan") || c.includes("beige")) return { primary: "#d6b48a", secondary: "#785a3d", accent: "#fef3c7" };
+    if (c.includes("cream")) return { primary: "#fef3c7", secondary: "#78350f", accent: "#f59e0b" };
+    if (c.includes("orange")) return { primary: "#ea580c", secondary: "#7c2d12", accent: "#fdba74" };
+    if (c.includes("yellow")) return { primary: "#eab308", secondary: "#713f12", accent: "#1e293b" };
+    if (c.includes("red")) return { primary: "#dc2626", secondary: "#450a0a", accent: "#f8fafc" };
+    if (c.includes("blue")) return { primary: "#2563eb", secondary: "#0f172a", accent: "#60a5fa" };
+    if (c.includes("silver")) return { primary: "#94a3b8", secondary: "#334155", accent: "#f1f5f9" };
+    if (c.includes("dark grey") || c.includes("grey") || c.includes("gray")) return { primary: "#475569", secondary: "#0f172a", accent: "#cbd5e1" };
+    if (c.includes("white")) return { primary: "#f1f5f9", secondary: "#334155", accent: "#ef4444" };
+    if (c.includes("black")) return { primary: "#1e293b", secondary: "#020617", accent: colorStr.toLowerCase().includes("lime") ? "#84cc16" : (colorStr.toLowerCase().includes("gold") ? "#fbbf24" : "#94a3b8") };
+    return null;
+  };
+  const primaryPart = colorStr.split(/[\/(]/)[0].trim().toLowerCase();
+  return matchColor(primaryPart) || matchColor(colorStr.toLowerCase()) || { primary: "#ff2800", secondary: "#0f172a", accent: "#ffb703" };
+}
+
+function getCardStamp(car) {
+  if (car.diecastBrand && car.diecastBrand !== "Hot Wheels") {
+    return { label: car.diecastBrand.toUpperCase(), icon: "fa-star", cls: "stamp-alt-brand" };
+  }
+  if (car.packLead) {
+    return { label: `5-PACK ${car.packSlot}`, icon: "fa-boxes-stacked", cls: "stamp-pack" };
+  }
+  if (car.isPackMember) {
+    return { label: `IN 5-PACK`, icon: "fa-box", cls: "stamp-pack-member" };
+  }
+  if ((car.cardType || "").includes("Premium")) {
+    return { label: "PREMIUM", icon: "fa-crown", cls: "stamp-premium" };
+  }
+  if ((car.cardType || "").includes("Silver Series")) {
+    return { label: "SILVER", icon: "fa-award", cls: "stamp-silver" };
+  }
+  if ((car.cardType || "").includes("Gold Edition")) {
+    return { label: "GOLD ED.", icon: "fa-gem", cls: "stamp-premium" };
+  }
+  if ((car.cardType || "").includes("56th Anniv")) {
+    return { label: "56TH ANNIV.", icon: "fa-trophy", cls: "stamp-silver" };
+  }
+  return { label: "HW MINT", icon: "fa-certificate", cls: "" };
+}
+
 // SVG Silhouette Generator for realistic diecast representations
 function getCarSvg(car, isModal = false) {
-  const colorMap = {
-    "Renaissance Red / Advan Livery": "#dc2626",
-    "Silver Metallic / Clean Stock": "#94a3b8",
-    "Championship White": "#f8fafc",
-    "Matte Electric Blue / Dirt Decals": "#0284c7",
-    "Matte Black & Gold Flames": "#1e293b",
-    "TorRed with Satin Black Hood": "#e11d48",
-    "Two-Tone Seafoam Green & Ivory": "#14b8a6",
-    "Candy Deep Burgundy / Chrome Trim": "#831843",
-    "Acid Lime Green / Falken Tires": "#84cc16",
-    "Gulf Satin Sky Blue / Orange Stripe": "#38bdf8",
-    "Diamond White / Texaco Tribute": "#f1f5f9",
-    "Gloss Midnight Blue / Super Stock": "#1e3a8a",
-    "Gloss Black with Chrome Batwing Fins": "#0f172a",
-    "Metallic Purple / Aztec Pinstriping": "#7e22ce",
-    "Aqua Blue / Pinstripe Roof": "#06b6d4",
-    "Wimbledon White / Matte Black Hood": "#f8fafc",
-    "Olympic Blue with Twin White Stripes": "#0ea5e9",
-    "Canary Yellow / Carbon Fiber Hood": "#eab308",
-    "Metalflake Silver / Bisimoto Tribute": "#64748b",
-    "Python Green / Agate Grey Trim": "#16a34a",
-    "Argento Centenario / Yellow Aero Accent": "#475569",
-    "Alpine White with M-Motorsport Stripes": "#f8fafc",
-    "Williams Renault Metallic Yellow & Carbon": "#ca8a04",
-    "Official Multi-Team Livery Box Set": "#dc2626",
-    "Lime Essence Racing Green": "#10b981",
-    "Heritage French Racing Blue": "#2563eb",
-    "Tartane Red with Union Jack Roof": "#b91c1c",
-    "Desert Sand Matte / Twin Aero Screens": "#d97706",
-    "Fluorescent Neon Green & Carbon Black": "#22c55e",
-    "Verde Chiaro Racing Green / Gold Wheels": "#059669",
-    "Guards Red / Teledial Wheels": "#ef4444",
-    "Tuxedo Gloss Black / Suicide Doors": "#090d16",
-    "Cardinal Red / Caliente White Stripes": "#b91c1c",
-    "Norfolk Mustard Yellow / Black Track Aero": "#eab308"
-  };
+  const { primary: primaryColor, accent: paletteAccent } = resolveCarColors(car.color);
+  const accentColor = car.category === "track" ? "#00f0ff" : paletteAccent;
+  const uid = `${isModal ? "m-" : ""}${car.id}`;
+  const body = car.bodyType || (car.category === "track" ? "f1" : (car.category === "classic" || car.category === "muscle" ? "muscle" : "gt"));
 
-  const primaryColor = colorMap[car.color] || "#ff2800";
-  const accentColor = car.category === "track" ? "#00f0ff" : "#ffb703";
-
-  // Specialized SVG profiles based on vehicle body type
-  if (car.category === "track" || car.id === "hw-29") {
+  if (body === "f1") {
     // Open-wheel Formula 1 profile
     return `
       <svg class="${isModal ? 'modal-car-svg' : 'car-vector-svg'}" viewBox="0 0 320 100" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <linearGradient id="f1Grad-${car.id}" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id="f1Grad-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#090d16" />
             <stop offset="60%" stop-color="${primaryColor}" />
             <stop offset="100%" stop-color="${accentColor}" />
           </linearGradient>
-          <radialGradient id="tireGrad" cx="50%" cy="50%" r="50%">
+          <radialGradient id="tireGrad-${uid}" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stop-color="#475569" />
             <stop offset="70%" stop-color="#0f172a" />
             <stop offset="100%" stop-color="#020617" />
           </radialGradient>
         </defs>
-        <!-- Ground Shadow -->
         <ellipse cx="160" cy="88" rx="145" ry="8" fill="rgba(0,0,0,0.5)" filter="blur(4px)" />
-        <!-- Front Wing & Nosecone -->
-        <path d="M10 70 L55 68 L100 52 L170 50 L200 40 L240 40 L280 48 L310 48 L315 54 L305 60 L240 60 L180 62 L90 74 Z" fill="url(#f1Grad-${car.id})" />
-        <!-- Rear Wing Elements -->
+        <path d="M10 70 L55 68 L100 52 L170 50 L200 40 L240 40 L280 48 L310 48 L315 54 L305 60 L240 60 L180 62 L90 74 Z" fill="url(#f1Grad-${uid})" />
         <rect x="12" y="32" width="28" height="8" rx="2" fill="#0f172a" />
         <rect x="24" y="40" width="8" height="28" fill="#1e293b" />
         <rect x="8" y="24" width="38" height="6" rx="2" fill="${accentColor}" />
-        <!-- Halo & Cockpit -->
         <path d="M175 48 C185 36 210 36 220 48 Z" fill="#020617" />
         <path d="M182 46 Q200 38 215 46" stroke="#00f0ff" stroke-width="3" stroke-linecap="round" fill="none" />
-        <!-- Helmet -->
         <circle cx="195" cy="43" r="6" fill="#f59e0b" />
-        <!-- Sidepod Air Intakes -->
         <path d="M140 55 L210 52 L225 65 L135 68 Z" fill="#1e293b" opacity="0.8" />
-        <!-- Racing Livery Stripes -->
         <path d="M80 68 L220 54" stroke="${accentColor}" stroke-width="3" stroke-linecap="round" />
         <path d="M110 65 L170 56" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="4 3" />
-        <!-- Front Wheel Assembly -->
-        <circle cx="265" cy="68" r="22" fill="url(#tireGrad)" stroke="#334155" stroke-width="2" />
+        <circle cx="265" cy="68" r="22" fill="url(#tireGrad-${uid})" stroke="#334155" stroke-width="2" />
         <circle cx="265" cy="68" r="10" fill="#020617" stroke="${accentColor}" stroke-width="2" />
-        <!-- Rear Wheel Assembly -->
-        <circle cx="65" cy="68" r="24" fill="url(#tireGrad)" stroke="#334155" stroke-width="2" />
+        <circle cx="65" cy="68" r="24" fill="url(#tireGrad-${uid})" stroke="#334155" stroke-width="2" />
         <circle cx="65" cy="68" r="11" fill="#020617" stroke="${accentColor}" stroke-width="2" />
         <circle cx="65" cy="68" r="3" fill="#ff2800" />
         <circle cx="265" cy="68" r="3" fill="#ff2800" />
       </svg>
     `;
-  } else if (car.id === "hw-24") {
-    // Formula 1 5-Pack Special Collector Box
+  } else if (body === "truck") {
+    // Pickup Truck Profile
     return `
       <svg class="${isModal ? 'modal-car-svg' : 'car-vector-svg'}" viewBox="0 0 320 100" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <linearGradient id="boxGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#1e1b4b" />
-            <stop offset="50%" stop-color="#0f172a" />
-            <stop offset="100%" stop-color="#172554" />
-          </linearGradient>
-        </defs>
-        <ellipse cx="160" cy="88" rx="140" ry="7" fill="rgba(0,0,0,0.6)" />
-        <rect x="25" y="16" width="270" height="66" rx="8" fill="url(#boxGrad)" stroke="#f59e0b" stroke-width="2" />
-        <rect x="35" y="24" width="46" height="48" rx="4" fill="#020617" stroke="#334155" />
-        <rect x="87" y="24" width="46" height="48" rx="4" fill="#020617" stroke="#334155" />
-        <rect x="139" y="24" width="46" height="48" rx="4" fill="#020617" stroke="#334155" />
-        <rect x="191" y="24" width="46" height="48" rx="4" fill="#020617" stroke="#334155" />
-        <rect x="243" y="24" width="46" height="48" rx="4" fill="#020617" stroke="#334155" />
-        <!-- Miniature Cars inside Box -->
-        <circle cx="58" cy="48" r="8" fill="#ef4444" />
-        <circle cx="110" cy="48" r="8" fill="#3b82f6" />
-        <circle cx="162" cy="48" r="8" fill="#10b981" />
-        <circle cx="214" cy="48" r="8" fill="#f59e0b" />
-        <circle cx="266" cy="48" r="8" fill="#8b5cf6" />
-        <text x="160" y="80" text-anchor="middle" fill="#f8fafc" font-size="9" font-weight="bold" font-family="'Space Grotesk', sans-serif">★ 5-PACK GRAND PRIX COLLECTOR SET ★</text>
-      </svg>
-    `;
-  } else if (car.category === "classic" || car.category === "muscle") {
-    // American Muscle / Classic Long-Hood Coupe Profile
-    return `
-      <svg class="${isModal ? 'modal-car-svg' : 'car-vector-svg'}" viewBox="0 0 320 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="muscleGrad-${car.id}" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id="trkGrad-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#0f172a" />
-            <stop offset="35%" stop-color="${primaryColor}" />
+            <stop offset="40%" stop-color="${primaryColor}" />
             <stop offset="100%" stop-color="${primaryColor}" />
           </linearGradient>
-          <radialGradient id="chromeWheel" cx="50%" cy="50%" r="50%">
+          <radialGradient id="trkWheel-${uid}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#e2e8f0" />
+            <stop offset="45%" stop-color="#64748b" />
+            <stop offset="75%" stop-color="#1e293b" />
+            <stop offset="100%" stop-color="#020617" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="160" cy="86" rx="140" ry="7" fill="rgba(0,0,0,0.5)" filter="blur(3px)" />
+        <path d="M20 68 L22 44 L125 44 L145 24 L218 24 L245 43 L302 45 L306 54 L304 68 L280 68 C275 55 240 55 235 68 L112 68 C107 55 72 55 67 68 Z" fill="url(#trkGrad-${uid})" />
+        <path d="M150 28 L212 28 L235 43 L145 43 Z" fill="#0f172a" opacity="0.88" />
+        <path d="M154 30 L185 30 L185 41 L149 41 Z" fill="#38bdf8" opacity="0.4" />
+        <path d="M191 30 L209 30 L229 41 L191 41 Z" fill="#38bdf8" opacity="0.4" />
+        <line x1="25" y1="62" x2="300" y2="62" stroke="${accentColor}" stroke-width="1.5" opacity="0.7" />
+        <circle cx="90" cy="68" r="20" fill="url(#trkWheel-${uid})" stroke="#475569" stroke-width="2" />
+        <circle cx="90" cy="68" r="8" fill="#f8fafc" />
+        <circle cx="258" cy="68" r="20" fill="url(#trkWheel-${uid})" stroke="#475569" stroke-width="2" />
+        <circle cx="258" cy="68" r="8" fill="#f8fafc" />
+      </svg>
+    `;
+  } else if (body === "wagon") {
+    // Wagon / Van Profile
+    return `
+      <svg class="${isModal ? 'modal-car-svg' : 'car-vector-svg'}" viewBox="0 0 320 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="wgnGrad-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#0f172a" />
+            <stop offset="30%" stop-color="${primaryColor}" />
+            <stop offset="100%" stop-color="${primaryColor}" />
+          </linearGradient>
+          <radialGradient id="wgnWheel-${uid}" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stop-color="#ffffff" />
             <stop offset="45%" stop-color="#94a3b8" />
             <stop offset="70%" stop-color="#334155" />
             <stop offset="100%" stop-color="#0f172a" />
           </radialGradient>
         </defs>
-        <!-- Ground Shadow -->
         <ellipse cx="160" cy="86" rx="140" ry="7" fill="rgba(0,0,0,0.5)" filter="blur(3px)" />
-        <!-- Car Main Body -->
-        <path d="M18 68 L28 48 L75 42 L115 30 L200 30 L250 44 L302 46 L308 55 L305 68 L285 70 C280 58 245 58 240 70 L135 70 C130 58 95 58 90 70 Z" fill="url(#muscleGrad-${car.id})" />
-        <!-- Roof and Windows -->
+        <path d="M24 68 L28 38 L52 24 L212 24 L252 44 L300 48 L306 58 L302 68 L278 68 C273 56 238 56 233 68 L112 68 C107 56 72 56 67 68 Z" fill="url(#wgnGrad-${uid})" />
+        <path d="M56 28 L206 28 L236 44 L42 44 Z" fill="#0f172a" opacity="0.86" />
+        <path d="M60 30 L108 30 L108 42 L48 42 Z" fill="#38bdf8" opacity="0.38" />
+        <path d="M114 30 L164 30 L164 42 L114 42 Z" fill="#38bdf8" opacity="0.4" />
+        <path d="M170 30 L203 30 L230 42 L170 42 Z" fill="#38bdf8" opacity="0.4" />
+        <line x1="28" y1="62" x2="300" y2="62" stroke="${accentColor}" stroke-width="2" opacity="0.7" />
+        <circle cx="90" cy="68" r="18" fill="url(#wgnWheel-${uid})" stroke="#64748b" stroke-width="2" />
+        <circle cx="90" cy="68" r="7" fill="#f8fafc" />
+        <circle cx="256" cy="68" r="18" fill="url(#wgnWheel-${uid})" stroke="#64748b" stroke-width="2" />
+        <circle cx="256" cy="68" r="7" fill="#f8fafc" />
+      </svg>
+    `;
+  } else if (body === "muscle") {
+    // American Muscle / Classic Long-Hood Coupe Profile
+    return `
+      <svg class="${isModal ? 'modal-car-svg' : 'car-vector-svg'}" viewBox="0 0 320 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="muscleGrad-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#0f172a" />
+            <stop offset="35%" stop-color="${primaryColor}" />
+            <stop offset="100%" stop-color="${primaryColor}" />
+          </linearGradient>
+          <radialGradient id="chromeWheel-${uid}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="45%" stop-color="#94a3b8" />
+            <stop offset="70%" stop-color="#334155" />
+            <stop offset="100%" stop-color="#0f172a" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="160" cy="86" rx="140" ry="7" fill="rgba(0,0,0,0.5)" filter="blur(3px)" />
+        <path d="M18 68 L28 48 L75 42 L115 30 L200 30 L250 44 L302 46 L308 55 L305 68 L285 70 C280 58 245 58 240 70 L135 70 C130 58 95 58 90 70 Z" fill="url(#muscleGrad-${uid})" />
         <path d="M120 33 L195 33 L235 44 L110 44 Z" fill="#0f172a" opacity="0.85" />
         <path d="M125 35 L165 35 L165 43 L115 43 Z" fill="#38bdf8" opacity="0.45" />
         <path d="M172 35 L193 35 L228 43 L172 43 Z" fill="#38bdf8" opacity="0.4" />
-        <!-- Muscle Hood Scoop & Chrome Trim -->
         <path d="M225 42 L260 40 L260 44 Z" fill="#0f172a" />
-        <line x1="22" y1="65" x2="305" y2="65" stroke="#e2e8f0" stroke-width="1.5" opacity="0.7" />
-        <!-- Rear Wheel -->
-        <circle cx="112" cy="68" r="18" fill="url(#chromeWheel)" stroke="#64748b" stroke-width="2" />
+        <line x1="22" y1="65" x2="305" y2="65" stroke="${accentColor}" stroke-width="1.5" opacity="0.7" />
+        <circle cx="112" cy="68" r="18" fill="url(#chromeWheel-${uid})" stroke="#64748b" stroke-width="2" />
         <circle cx="112" cy="68" r="8" fill="#f8fafc" />
-        <!-- Front Wheel -->
-        <circle cx="262" cy="68" r="18" fill="url(#chromeWheel)" stroke="#64748b" stroke-width="2" />
+        <circle cx="262" cy="68" r="18" fill="url(#chromeWheel-${uid})" stroke="#64748b" stroke-width="2" />
         <circle cx="262" cy="68" r="8" fill="#f8fafc" />
       </svg>
     `;
@@ -374,37 +450,30 @@ function getCarSvg(car, isModal = false) {
     return `
       <svg class="${isModal ? 'modal-car-svg' : 'car-vector-svg'}" viewBox="0 0 320 100" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <linearGradient id="gtGrad-${car.id}" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id="gtGrad-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#020617" />
             <stop offset="30%" stop-color="${primaryColor}" />
             <stop offset="85%" stop-color="${primaryColor}" />
             <stop offset="100%" stop-color="#1e293b" />
           </linearGradient>
-          <radialGradient id="tunerRim" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#f59e0b" />
+          <radialGradient id="tunerRim-${uid}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="${accentColor}" />
             <stop offset="60%" stop-color="#0f172a" />
             <stop offset="100%" stop-color="#020617" />
           </radialGradient>
         </defs>
-        <!-- Ground Shadow -->
         <ellipse cx="160" cy="85" rx="142" ry="7" fill="rgba(0,0,0,0.55)" filter="blur(3px)" />
-        <!-- Rear Aerodynamic Spoiler Wing -->
         <path d="M16 38 L42 38 L35 48 L22 48 Z" fill="#0f172a" />
         <rect x="25" y="44" width="4" height="14" fill="#334155" />
-        <!-- Aerodynamic Body Contour -->
-        <path d="M22 66 L30 52 L68 46 L108 34 L175 32 L225 43 L285 50 L308 58 L305 68 L275 68 C270 56 238 56 233 68 L125 68 C120 56 88 56 83 68 Z" fill="url(#gtGrad-${car.id})" />
-        <!-- Cockpit Glass & Reflection -->
+        <path d="M22 66 L30 52 L68 46 L108 34 L175 32 L225 43 L285 50 L308 58 L305 68 L275 68 C270 56 238 56 233 68 L125 68 C120 56 88 56 83 68 Z" fill="url(#gtGrad-${uid})" />
         <path d="M112 36 L172 35 L218 44 L102 44 Z" fill="#020617" opacity="0.9" />
         <path d="M118 37 L155 37 L155 43 L108 43 Z" fill="#00f0ff" opacity="0.4" />
         <path d="M160 37 L170 37 L210 43 L160 43 Z" fill="#00f0ff" opacity="0.3" />
-        <!-- Aero Side Skirt & Headlight Beam -->
         <path d="M298 56 L306 58 L296 61 Z" fill="#ffffff" opacity="0.9" />
         <line x1="85" y1="64" x2="230" y2="64" stroke="#000" stroke-width="2.5" opacity="0.5" />
-        <!-- Rear Tuner Wheel -->
-        <circle cx="104" cy="68" r="17" fill="url(#tunerRim)" stroke="#475569" stroke-width="2" />
+        <circle cx="104" cy="68" r="17" fill="url(#tunerRim-${uid})" stroke="#475569" stroke-width="2" />
         <circle cx="104" cy="68" r="6" fill="#f8fafc" />
-        <!-- Front Tuner Wheel -->
-        <circle cx="254" cy="68" r="17" fill="url(#tunerRim)" stroke="#475569" stroke-width="2" />
+        <circle cx="254" cy="68" r="17" fill="url(#tunerRim-${uid})" stroke="#475569" stroke-width="2" />
         <circle cx="254" cy="68" r="6" fill="#f8fafc" />
       </svg>
     `;
@@ -455,12 +524,17 @@ function getCategoryLabel(cat) {
 // Live Calculations & KPI Updates
 function updateLiveMetrics(displayedCars) {
   const count = displayedCars.length;
-  const totalPurchase = displayedCars.reduce((acc, car) => acc + car.purchasePrice, 0);
-  const totalMin = displayedCars.reduce((acc, car) => acc + car.minResale, 0);
-  const totalMax = displayedCars.reduce((acc, car) => acc + car.maxResale, 0);
-  const totalAvg = displayedCars.reduce((acc, car) => acc + ((car.minResale + car.maxResale) / 2), 0);
-  const total3Yr = displayedCars.reduce((acc, car) => acc + car.proj3Yr, 0);
-  const total5Yr = displayedCars.reduce((acc, car) => acc + car.proj5Yr, 0);
+  const packageCount = displayedCars.filter(c => !c.isPackMember).length;
+  const packIds = new Set(displayedCars.filter(c => c.packId).map(c => c.packId));
+  const leadIds = new Set(displayedCars.filter(c => c.packLead).map(c => c.packId));
+  const orphanBundled = displayedCars.filter(c => c.isPackMember && !leadIds.has(c.packId)).length;
+
+  const totalPurchase = displayedCars.reduce((acc, car) => acc + getCarValue(car, "purchasePrice"), 0);
+  const totalMin = displayedCars.reduce((acc, car) => acc + getCarValue(car, "minResale"), 0);
+  const totalMax = displayedCars.reduce((acc, car) => acc + getCarValue(car, "maxResale"), 0);
+  const totalAvg = displayedCars.reduce((acc, car) => acc + getCarAvgValue(car), 0);
+  const total3Yr = displayedCars.reduce((acc, car) => acc + getCarValue(car, "proj3Yr"), 0);
+  const total5Yr = displayedCars.reduce((acc, car) => acc + getCarValue(car, "proj5Yr"), 0);
 
   const minRoi = getRoiPercent(totalPurchase, totalMin);
   const maxRoi = getRoiPercent(totalPurchase, totalMax);
@@ -468,25 +542,44 @@ function updateLiveMetrics(displayedCars) {
   const netGain = totalAvg - totalPurchase;
 
   // DOM Updates
-  document.getElementById("kpiCount").innerHTML = `${count} <span class="kpi-subtext">Models</span>`;
-  document.getElementById("kpiPurchaseCost").textContent = formatPrice(totalPurchase);
-  document.getElementById("kpiMinResale").textContent = formatPrice(totalMin);
-  document.getElementById("kpiMaxResale").textContent = formatPrice(totalMax);
-  document.getElementById("kpiAvgResale").textContent = formatPrice(totalAvg);
+  document.getElementById("kpiCount").innerHTML = `${count} <span class="kpi-subtext">Vehicles</span>`;
+  const kpiCountSub = document.getElementById("kpiCountSub");
+  if (kpiCountSub) {
+    let note = `${packageCount} Packages`;
+    if (packIds.size > 0 && orphanBundled === 0) {
+      note += ` (${packIds.size} Five-Pack${packIds.size === 1 ? "" : "s"})`;
+    } else if (orphanBundled > 0) {
+      note += ` (${orphanBundled} bundled in 5-pack)`;
+    }
+    kpiCountSub.innerHTML = `<i class="fa-solid fa-boxes-stacked"></i> ${note}`;
+  }
+
+  document.getElementById("kpiPurchaseCost").textContent = formatMoney(totalPurchase);
+  document.getElementById("kpiMinResale").textContent = formatMoney(totalMin);
+  document.getElementById("kpiMaxResale").textContent = formatMoney(totalMax);
+  document.getElementById("kpiAvgResale").textContent = formatMoney(totalAvg);
 
   document.getElementById("kpiMinRoi").textContent = `+${minRoi}% Floor Gain`;
   document.getElementById("kpiMaxRoi").textContent = `+${maxRoi}% Peak Gain`;
   document.getElementById("kpiAvgRoi").innerHTML = `
-    <i class="fa-solid fa-chart-line-up"></i> Net Gain: +${formatPrice(netGain)} (+${avgRoi}%)
+    <i class="fa-solid fa-chart-line-up"></i> Net Gain: +${formatMoney(netGain)} (+${avgRoi}%)
   `;
 
   // Milestone updates
-  document.getElementById("milestoneCost").textContent = formatPrice(totalPurchase);
-  document.getElementById("milestoneCurrent").textContent = formatPrice(totalAvg);
-  document.getElementById("milestone3Yr").textContent = formatPrice(total3Yr);
-  document.getElementById("milestone5Yr").textContent = formatPrice(total5Yr);
+  document.getElementById("milestoneCost").textContent = formatMoney(totalPurchase);
+  document.getElementById("milestoneCurrent").textContent = formatMoney(totalAvg);
+  document.getElementById("milestone3Yr").textContent = formatMoney(total3Yr);
+  document.getElementById("milestone5Yr").textContent = formatMoney(total5Yr);
 
   document.getElementById("displayedCount").textContent = count;
+  const totalCountEl = document.getElementById("totalCount");
+  if (totalCountEl) totalCountEl.textContent = getAllCars().length;
+  const footerCountEl = document.getElementById("footerStatsCount");
+  if (footerCountEl) {
+    const all = getAllCars();
+    const allPkgs = all.filter(c => !c.isPackMember).length;
+    footerCountEl.innerHTML = `<i class="fa-solid fa-box-archive"></i> ${all.length} Vehicles (${allPkgs} Packages)`;
+  }
 }
 
 // Render Hot Wheels Blister Cards
@@ -504,10 +597,64 @@ function renderCarCards(cars) {
   let html = "";
 
   cars.forEach(car => {
-    const avgResale = (car.minResale + car.maxResale) / 2;
-    const roi = getRoiPercent(car.purchasePrice, avgResale);
+    const isMember = Boolean(car.isPackMember);
+    const minVal = getCarValue(car, "minResale");
+    const maxVal = getCarValue(car, "maxResale");
+    const costVal = getCarValue(car, "purchasePrice");
+    const avgVal = (minVal + maxVal) / 2;
+    const roi = isMember ? 0 : getRoiPercent(costVal, avgVal);
     const tagClass = getCategoryTagClass(car.category);
     const svgCode = getCarSvg(car);
+    const stamp = getCardStamp(car);
+    const packRange = getPackRangeValues(car);
+    const makerLabel = car.diecastBrand && car.diecastBrand !== "Hot Wheels" ? `${car.diecastBrand} • ` : "";
+
+    let pricingHtml = "";
+    if (isMember && packRange) {
+      pricingHtml = `
+        <div class="card-pricing-panel card-pricing-bundled">
+          <div class="price-range-header">
+            <span>Pack Valuation</span>
+            <span>Slot ${car.packSlot || ""}</span>
+          </div>
+          <div class="resale-numbers-row">
+            <div class="resale-range-val resale-bundled-val">
+              Included in 5-Pack
+            </div>
+            <div class="roi-badge badge-pack" title="Value tracked on pack lead entry to avoid double counting">
+              <i class="fa-solid fa-box"></i> BUNDLED
+            </div>
+          </div>
+          <div class="bundled-subnote">Full pack: <strong>${formatMoney(packRange.min)} – ${formatMoney(packRange.max)}</strong></div>
+        </div>
+      `;
+    } else {
+      pricingHtml = `
+        <div class="card-pricing-panel">
+          <div class="price-range-header">
+            <span>${car.packLead ? "Full 5-Pack Resale" : "Estimated Resale"}</span>
+            <span>Est. Retail: ${formatMoney(costVal)}</span>
+          </div>
+
+          <div class="resale-numbers-row">
+            <div class="resale-range-val">
+              ${formatMoney(minVal)} – ${formatMoney(maxVal)}
+            </div>
+            <div class="roi-badge" title="Appreciation ROI vs estimated retail baseline">
+              <i class="fa-solid fa-arrow-trend-up"></i> +${roi}%
+            </div>
+          </div>
+
+          <div class="projection-progress-bar" title="Projected growth trajectory">
+            <div class="projection-fill" style="width: ${Math.min(100, Math.max(20, roi / 4))}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    const footerLeftHtml = isMember
+      ? `<div class="proj-stat"><i class="fa-solid fa-boxes-stacked text-cyan"></i><span>${car.packName}</span></div>`
+      : `<div class="proj-stat" title="5-Year Horizon Projection (2031)"><i class="fa-solid fa-crystal-ball text-gold"></i><span>5-Yr: <strong>${formatMoney(getCarValue(car, "proj5Yr"))}</strong></span></div>`;
 
     html += `
       <article class="diecast-card" data-id="${car.id}" onclick="openCarModal('${car.id}')" tabindex="0" role="button" aria-label="Inspect ${car.name}">
@@ -520,15 +667,15 @@ function renderCarCards(cars) {
           ` : ''}
           <div class="card-hang-slot"></div>
           <div class="card-series-bar">
-            <span class="series-badge">${car.series}</span>
+            <span class="series-badge" title="${car.series}">${car.series}</span>
             <span class="category-tag-badge ${tagClass}">${car.category.toUpperCase()}</span>
           </div>
         </div>
 
         <!-- Thermoformed Blister Chamber -->
         <div class="blister-chamber">
-          <div class="hologram-stamp">
-            <i class="fa-solid fa-certificate"></i> HW MINT
+          <div class="hologram-stamp ${stamp.cls}">
+            <i class="fa-solid ${stamp.icon}"></i> ${stamp.label}
           </div>
           <div class="car-silhouette-stage">
             ${svgCode}
@@ -541,40 +688,17 @@ function renderCarCards(cars) {
             <div>
               <h3 class="car-model-name">${car.name}</h3>
               <div class="car-brand-sub">
-                <i class="fa-solid fa-industry"></i> ${car.brand} &bull; ${car.color}
+                <i class="fa-solid fa-industry"></i> ${makerLabel}${car.brand} &bull; ${car.color}
               </div>
             </div>
             <span class="casting-year-tag">${car.year}</span>
           </div>
 
-          <!-- Valuation Box -->
-          <div class="card-pricing-panel">
-            <div class="price-range-header">
-              <span>Estimated Resale</span>
-              <span>Baseline: ${formatPrice(car.purchasePrice)}</span>
-            </div>
-
-            <div class="resale-numbers-row">
-              <div class="resale-range-val">
-                ${formatPrice(car.minResale)} - ${formatPrice(car.maxResale)}
-              </div>
-              <div class="roi-badge" title="Appreciation ROI vs retail purchase">
-                <i class="fa-solid fa-arrow-trend-up"></i> +${roi}%
-              </div>
-            </div>
-
-            <!-- Projection Indicator Bar -->
-            <div class="projection-progress-bar" title="Projected growth trajectory">
-              <div class="projection-fill" style="width: ${Math.min(100, Math.max(25, roi / 10))}%"></div>
-            </div>
-          </div>
+          ${pricingHtml}
 
           <!-- Card Footer Details -->
           <div class="card-footer-stats">
-            <div class="proj-stat" title="5-Year Horizon Projection">
-              <i class="fa-solid fa-crystal-ball text-gold"></i>
-              <span>5-Yr: <strong>${formatPrice(car.proj5Yr)}</strong></span>
-            </div>
+            ${footerLeftHtml}
             <div class="inspect-link">
               <span>Inspect Spec</span> <i class="fa-solid fa-chevron-right"></i>
             </div>
@@ -593,31 +717,46 @@ function renderCarTable(cars) {
   let html = "";
 
   cars.forEach(car => {
-    const avgResale = (car.minResale + car.maxResale) / 2;
-    const netGain = avgResale - car.purchasePrice;
-    const roi = getRoiPercent(car.purchasePrice, avgResale);
+    const isMember = Boolean(car.isPackMember);
+    const minVal = getCarValue(car, "minResale");
+    const maxVal = getCarValue(car, "maxResale");
+    const costVal = getCarValue(car, "purchasePrice");
+    const avgVal = (minVal + maxVal) / 2;
+    const netGain = avgVal - costVal;
+    const roi = isMember ? 0 : getRoiPercent(costVal, avgVal);
     const tagClass = getCategoryTagClass(car.category);
+    const packRange = getPackRangeValues(car);
+    const makerNote = car.diecastBrand && car.diecastBrand !== "Hot Wheels" ? ` &bull; ${car.diecastBrand}` : "";
+    const photoNote = car.photoRef ? ` &bull; Photo #${car.photoRef}` : "";
 
     html += `
       <tr>
         <td>
           <div class="table-car-cell">
-            <div class="table-mini-badge"><i class="fa-solid fa-car-side"></i></div>
+            <div class="table-mini-badge"><i class="fa-solid ${car.bodyType === "f1" ? "fa-flag-checkered" : (car.bodyType === "truck" ? "fa-truck-pickup" : "fa-car-side")}"></i></div>
             <div>
               <div class="table-car-name">${car.name}</div>
-              <div class="table-car-year">${car.year} &bull; ${car.cardType}</div>
+              <div class="table-car-year">${car.year} &bull; ${car.cardType}${makerNote}${photoNote}</div>
             </div>
           </div>
         </td>
         <td><strong>${car.brand}</strong></td>
         <td><span class="category-tag-badge ${tagClass}">${car.series}</span></td>
         <td><span class="badge-tag">${car.condition.split(' ')[0]}</span></td>
-        <td class="table-num">${formatPrice(car.purchasePrice)}</td>
-        <td class="table-num text-cyan">${formatPrice(car.minResale)}</td>
-        <td class="table-num text-flame">${formatPrice(car.maxResale)}</td>
-        <td class="table-num text-green">+${formatPrice(netGain)} (+${roi}%)</td>
-        <td class="table-num text-gold">${formatPrice(car.proj3Yr)}</td>
-        <td class="table-num text-green">${formatPrice(car.proj5Yr)}</td>
+        ${isMember && packRange ? `
+          <td class="table-num text-muted">&mdash;</td>
+          <td class="table-num text-muted" colspan="2">Included in ${car.packName} (${formatMoney(packRange.min)} &ndash; ${formatMoney(packRange.max)})</td>
+          <td class="table-num text-muted">Pack Total</td>
+          <td class="table-num text-muted">&mdash;</td>
+          <td class="table-num text-muted">&mdash;</td>
+        ` : `
+          <td class="table-num">${formatMoney(costVal)}</td>
+          <td class="table-num text-cyan">${formatMoney(minVal)}</td>
+          <td class="table-num text-flame">${formatMoney(maxVal)}</td>
+          <td class="table-num text-green">+${formatMoney(netGain)} (+${roi}%)</td>
+          <td class="table-num text-gold">${formatMoney(getCarValue(car, "proj3Yr"))}</td>
+          <td class="table-num text-green">${formatMoney(getCarValue(car, "proj5Yr"))}</td>
+        `}
         <td>
           <button class="btn-table-inspect" onclick="openCarModal('${car.id}')">
             <i class="fa-solid fa-magnifying-glass"></i> View
@@ -635,19 +774,23 @@ function sortCollection(cars, sortKey) {
   const sorted = [...cars];
   switch (sortKey) {
     case "maxResale-desc":
-      return sorted.sort((a, b) => b.maxResale - a.maxResale);
+      return sorted.sort((a, b) => getCarValue(b, "maxResale") - getCarValue(a, "maxResale"));
     case "minResale-desc":
-      return sorted.sort((a, b) => b.minResale - a.minResale);
+      return sorted.sort((a, b) => getCarValue(b, "minResale") - getCarValue(a, "minResale"));
     case "minResale-asc":
-      return sorted.sort((a, b) => a.minResale - b.minResale);
+      return sorted.sort((a, b) => {
+        if (Boolean(a.isPackMember) !== Boolean(b.isPackMember)) return a.isPackMember ? 1 : -1;
+        return getCarValue(a, "minResale") - getCarValue(b, "minResale");
+      });
     case "roi-desc":
       return sorted.sort((a, b) => {
-        const roiA = ((a.minResale + a.maxResale) / 2) / a.purchasePrice;
-        const roiB = ((b.minResale + b.maxResale) / 2) / b.purchasePrice;
+        if (Boolean(a.isPackMember) !== Boolean(b.isPackMember)) return a.isPackMember ? 1 : -1;
+        const roiA = getRoiPercent(getCarValue(a, "purchasePrice"), getCarAvgValue(a));
+        const roiB = getRoiPercent(getCarValue(b, "purchasePrice"), getCarAvgValue(b));
         return roiB - roiA;
       });
     case "proj5Yr-desc":
-      return sorted.sort((a, b) => b.proj5Yr - a.proj5Yr);
+      return sorted.sort((a, b) => getCarValue(b, "proj5Yr") - getCarValue(a, "proj5Yr"));
     case "name-asc":
       return sorted.sort((a, b) => a.name.localeCompare(b.name));
     case "name-desc":
@@ -672,9 +815,12 @@ function processCollection() {
     const matchesSearch = !query || 
       car.name.toLowerCase().includes(query) ||
       car.brand.toLowerCase().includes(query) ||
+      (car.diecastBrand && car.diecastBrand.toLowerCase().includes(query)) ||
+      (car.packName && car.packName.toLowerCase().includes(query)) ||
       car.series.toLowerCase().includes(query) ||
       car.color.toLowerCase().includes(query) ||
-      car.year.toString().includes(query);
+      car.year.toString().includes(query) ||
+      (car.photoRef && (`photo ${car.photoRef}`).includes(query));
 
     return matchesCategory && matchesSearch;
   });
@@ -699,28 +845,27 @@ function initChart() {
   }
 
   const allCars = getAllCars();
-  const rate = CURRENCIES[currentCurrency].rate;
   const symbol = CURRENCIES[currentCurrency].symbol;
 
   if (currentChartView === "portfolio") {
     // Overall Portfolio Curve
-    const totalCost = allCars.reduce((a, c) => a + c.purchasePrice, 0) * rate;
-    const totalMin = allCars.reduce((a, c) => a + c.minResale, 0) * rate;
-    const totalMax = allCars.reduce((a, c) => a + c.maxResale, 0) * rate;
+    const totalCost = allCars.reduce((a, c) => a + getCarValue(c, "purchasePrice"), 0);
+    const totalMin = allCars.reduce((a, c) => a + getCarValue(c, "minResale"), 0);
+    const totalMax = allCars.reduce((a, c) => a + getCarValue(c, "maxResale"), 0);
     const totalAvg = (totalMin + totalMax) / 2;
-    const total3Yr = allCars.reduce((a, c) => a + c.proj3Yr, 0) * rate;
-    const total5Yr = allCars.reduce((a, c) => a + c.proj5Yr, 0) * rate;
+    const total3Yr = allCars.reduce((a, c) => a + getCarValue(c, "proj3Yr"), 0);
+    const total5Yr = allCars.reduce((a, c) => a + getCarValue(c, "proj5Yr"), 0);
 
     appreciationChartInstance = new Chart(ctx, {
       type: "line",
       data: {
         labels: [
-          "Purchase Baseline", 
+          "Est. Retail Baseline", 
           "Current Floor (Min)", 
           "Current Median", 
           "Current Peak (Max)", 
-          "3-Year Forecast (2027)", 
-          "5-Year Forecast (2029)"
+          "3-Year Forecast (2029)", 
+          "5-Year Forecast (2031)"
         ],
         datasets: [
           {
@@ -787,16 +932,17 @@ function initChart() {
     });
 
   } else if (currentChartView === "topPerformers") {
-    // Top 8 Performing Castings Comparison
+    // Top 8 Performing Packages Comparison (exclude bundled pack members to avoid zeroes)
     const topCars = [...allCars]
-      .sort((a, b) => b.maxResale - a.maxResale)
+      .filter(c => !c.isPackMember)
+      .sort((a, b) => getCarValue(b, "maxResale") - getCarValue(a, "maxResale"))
       .slice(0, 8);
 
-    const labels = topCars.map(c => c.name);
-    const purchaseData = topCars.map(c => c.purchasePrice * rate);
-    const minResaleData = topCars.map(c => c.minResale * rate);
-    const maxResaleData = topCars.map(c => c.maxResale * rate);
-    const proj5Data = topCars.map(c => c.proj5Yr * rate);
+    const labels = topCars.map(c => c.packLead ? c.packName : c.name);
+    const purchaseData = topCars.map(c => getCarValue(c, "purchasePrice"));
+    const minResaleData = topCars.map(c => getCarValue(c, "minResale"));
+    const maxResaleData = topCars.map(c => getCarValue(c, "maxResale"));
+    const proj5Data = topCars.map(c => getCarValue(c, "proj5Yr"));
 
     appreciationChartInstance = new Chart(ctx, {
       type: "bar",
@@ -844,7 +990,7 @@ function initChart() {
             borderWidth: 1,
             callbacks: {
               label: function (context) {
-                return ` ${context.dataset.label}: ${symbol}${context.parsed.y.toFixed(2)}`;
+                return ` ${context.dataset.label}: ${formatMoney(context.parsed.y)}`;
               }
             }
           }
@@ -875,7 +1021,7 @@ function initChart() {
     // Value Spread by Category
     const categoryTotals = {};
     allCars.forEach(c => {
-      const avg = (c.minResale + c.maxResale) / 2 * rate;
+      const avg = getCarAvgValue(c);
       categoryTotals[c.category] = (categoryTotals[c.category] || 0) + avg;
     });
 
@@ -921,7 +1067,7 @@ function initChart() {
           tooltip: {
             callbacks: {
               label: function (ctx) {
-                return ` ${ctx.label}: ${symbol}${ctx.parsed.toFixed(2)}`;
+                return ` ${ctx.label}: ${formatMoney(ctx.parsed)}`;
               }
             }
           }
@@ -942,11 +1088,71 @@ window.openCarModal = function (carId) {
 
   const modal = document.getElementById("carModal");
   const modalContent = document.getElementById("modalContent");
-  const avgResale = (car.minResale + car.maxResale) / 2;
-  const netGain = avgResale - car.purchasePrice;
-  const roi = getRoiPercent(car.purchasePrice, avgResale);
+  const isMember = Boolean(car.isPackMember);
+  const costVal = getCarValue(car, "purchasePrice");
+  const minVal = getCarValue(car, "minResale");
+  const maxVal = getCarValue(car, "maxResale");
+  const avgVal = (minVal + maxVal) / 2;
+  const netGain = avgVal - costVal;
+  const roi = isMember ? 0 : getRoiPercent(costVal, avgVal);
   const tagClass = getCategoryTagClass(car.category);
   const carSvg = getCarSvg(car, true);
+  const packRange = getPackRangeValues(car);
+  const diecastLabel = car.diecastBrand || "Hot Wheels";
+  const photoMeta = car.photoRef ? ` &bull; Photo #${car.photoRef}` : "";
+
+  const valuationBlock = isMember && packRange ? `
+        <div class="modal-resale-box">
+          <div class="modal-stat-row">
+            <span class="modal-stat-label">Bundled Pack:</span>
+            <span class="modal-stat-val text-cyan">${car.packName} (${car.packSlot})</span>
+          </div>
+          <div class="modal-stat-row">
+            <span class="modal-stat-label">Full Pack Resale Range:</span>
+            <span class="modal-stat-val text-flame">${formatMoney(packRange.min)} &ndash; ${formatMoney(packRange.max)}</span>
+          </div>
+          <div class="modal-stat-row">
+            <span class="modal-stat-label">Portfolio Counting:</span>
+            <span class="modal-stat-val text-gold">Tracked on pack slot 1/5</span>
+          </div>
+        </div>
+  ` : `
+        <div class="modal-resale-box">
+          <div class="modal-stat-row">
+            <span class="modal-stat-label">Est. Retail Baseline:</span>
+            <span class="modal-stat-val">${formatMoney(costVal)}</span>
+          </div>
+          <div class="modal-stat-row">
+            <span class="modal-stat-label">${car.packLead ? "Full Pack Resale Floor (Min):" : "Estimated Resale Floor (Min):"}</span>
+            <span class="modal-stat-val text-cyan">${formatMoney(minVal)}</span>
+          </div>
+          <div class="modal-stat-row">
+            <span class="modal-stat-label">${car.packLead ? "Full Pack Resale Ceiling (Max):" : "Estimated Resale Ceiling (Max):"}</span>
+            <span class="modal-stat-val text-flame">${formatMoney(maxVal)}</span>
+          </div>
+          <div class="modal-stat-row">
+            <span class="modal-stat-label">Estimated Median Value:</span>
+            <span class="modal-stat-val text-gold">${formatMoney(avgVal)}</span>
+          </div>
+          <div class="modal-stat-row">
+            <span class="modal-stat-label">Unrealized Profit Margin:</span>
+            <span class="modal-stat-val text-green">+${formatMoney(netGain)} (+${roi}%)</span>
+          </div>
+        </div>
+
+        <div class="modal-projections-table">
+          <div class="proj-card">
+            <div class="proj-title">3-Year Trajectory (2029)</div>
+            <div class="proj-val text-gold">${formatMoney(getCarValue(car, "proj3Yr"))}</div>
+            <span style="font-size: 0.72rem; color: #10b981;">+${getRoiPercent(costVal, getCarValue(car, "proj3Yr"))}% ROI</span>
+          </div>
+          <div class="proj-card">
+            <div class="proj-title">5-Year Trajectory (2031)</div>
+            <div class="proj-val text-green">${formatMoney(getCarValue(car, "proj5Yr"))}</div>
+            <span style="font-size: 0.72rem; color: #10b981;">+${getRoiPercent(costVal, getCarValue(car, "proj5Yr"))}% ROI</span>
+          </div>
+        </div>
+  `;
 
   modalContent.innerHTML = `
     <div class="modal-grid">
@@ -964,47 +1170,11 @@ window.openCarModal = function (carId) {
           <span class="category-tag-badge ${tagClass}">${car.series}</span>
           <h2 class="modal-model-title">${car.name}</h2>
           <div class="modal-series-sub">
-            ${car.brand} &bull; Model Year ${car.year} &bull; Packaging: ${car.cardType}
+            ${diecastLabel} &bull; ${car.brand} &bull; Model Year ${car.year} &bull; ${car.color}${photoMeta}
           </div>
         </div>
 
-        <!-- Live Valuation Metric Box -->
-        <div class="modal-resale-box">
-          <div class="modal-stat-row">
-            <span class="modal-stat-label">Retail Baseline Cost:</span>
-            <span class="modal-stat-val">${formatPrice(car.purchasePrice)}</span>
-          </div>
-          <div class="modal-stat-row">
-            <span class="modal-stat-label">Estimated Resale Floor (Min):</span>
-            <span class="modal-stat-val text-cyan">${formatPrice(car.minResale)}</span>
-          </div>
-          <div class="modal-stat-row">
-            <span class="modal-stat-label">Estimated Resale Ceiling (Max):</span>
-            <span class="modal-stat-val text-flame">${formatPrice(car.maxResale)}</span>
-          </div>
-          <div class="modal-stat-row">
-            <span class="modal-stat-label">Estimated Median Value:</span>
-            <span class="modal-stat-val text-gold">${formatPrice(avgResale)}</span>
-          </div>
-          <div class="modal-stat-row">
-            <span class="modal-stat-label">Unrealized Profit Margin:</span>
-            <span class="modal-stat-val text-green">+${formatPrice(netGain)} (+${roi}%)</span>
-          </div>
-        </div>
-
-        <!-- Future Projections -->
-        <div class="modal-projections-table">
-          <div class="proj-card">
-            <div class="proj-title">3-Year Trajectory</div>
-            <div class="proj-val text-gold">${formatPrice(car.proj3Yr)}</div>
-            <span style="font-size: 0.72rem; color: #10b981;">+${getRoiPercent(car.purchasePrice, car.proj3Yr)}% ROI</span>
-          </div>
-          <div class="proj-card">
-            <div class="proj-title">5-Year Trajectory</div>
-            <div class="proj-val text-green">${formatPrice(car.proj5Yr)}</div>
-            <span style="font-size: 0.72rem; color: #10b981;">+${getRoiPercent(car.purchasePrice, car.proj5Yr)}% ROI</span>
-          </div>
-        </div>
+        ${valuationBlock}
 
         <!-- Collector Commentary -->
         <p class="modal-desc">
@@ -1068,19 +1238,28 @@ window.removeCustomCar = async function(event, carId) {
 // Export Vault Data
 function exportVaultData() {
   const allCars = getAllCars();
-  const totalPurchase = allCars.reduce((a, c) => a + c.purchasePrice, 0);
-  const totalMin = allCars.reduce((a, c) => a + c.minResale, 0);
-  const totalMax = allCars.reduce((a, c) => a + c.maxResale, 0);
+  const totalPackages = allCars.filter(c => !c.isPackMember).length;
+  const totalPurchase = allCars.reduce((a, c) => a + (c.purchasePrice || 0), 0);
+  const totalMin = allCars.reduce((a, c) => a + (c.minResale || 0), 0);
+  const totalMax = allCars.reduce((a, c) => a + (c.maxResale || 0), 0);
   const totalAvg = (totalMin + totalMax) / 2;
+
+  const totalMinINR = allCars.reduce((a, c) => a + (typeof c.minResaleINR === "number" ? c.minResaleINR : (c.minResale || 0) * CURRENCIES.INR.rate), 0);
+  const totalMaxINR = allCars.reduce((a, c) => a + (typeof c.maxResaleINR === "number" ? c.maxResaleINR : (c.maxResale || 0) * CURRENCIES.INR.rate), 0);
+  const totalAvgINR = (totalMinINR + totalMaxINR) / 2;
 
   const exportPayload = {
     exportedAt: new Date().toISOString(),
     portfolioSummary: {
-      totalModels: allCars.length,
-      baselineInvestmentUSD: totalPurchase,
-      estimatedMinResaleUSD: totalMin,
-      estimatedMaxResaleUSD: totalMax,
-      estimatedMedianResaleUSD: totalAvg,
+      totalVehicles: allCars.length,
+      totalPackages,
+      baselineInvestmentUSD: Math.round(totalPurchase * 100) / 100,
+      estimatedMinResaleUSD: Math.round(totalMin * 100) / 100,
+      estimatedMaxResaleUSD: Math.round(totalMax * 100) / 100,
+      estimatedMedianResaleUSD: Math.round(totalAvg * 100) / 100,
+      estimatedMinResaleINR: Math.round(totalMinINR),
+      estimatedMaxResaleINR: Math.round(totalMaxINR),
+      estimatedMedianResaleINR: Math.round(totalAvgINR),
       estimatedAppreciationROI: `+${getRoiPercent(totalPurchase, totalAvg)}%`
     },
     collection: allCars
