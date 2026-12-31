@@ -18,6 +18,7 @@ let searchQuery = "";
 let currentSort = "maxResale-desc";
 let currentChartView = "portfolio";
 let appreciationChartInstance = null;
+let lastDisplayedCars = [];
 
 // ==============================================================================
 // LOCAL VAULT AUTHENTICATION & USER SEPARATION ENGINE
@@ -177,7 +178,6 @@ async function syncUserCollection() {
   }
 
   processCollection();
-  initChart();
 }
 
 function updateCategoryPillCounts() {
@@ -562,7 +562,7 @@ function updateLiveMetrics(displayedCars) {
   document.getElementById("kpiMinRoi").textContent = `+${minRoi}% Floor Gain`;
   document.getElementById("kpiMaxRoi").textContent = `+${maxRoi}% Peak Gain`;
   document.getElementById("kpiAvgRoi").innerHTML = `
-    <i class="fa-solid fa-chart-line-up"></i> Net Gain: +${formatMoney(netGain)} (+${avgRoi}%)
+    <i class="fa-solid fa-arrow-trend-up"></i> Net Gain: +${formatMoney(netGain)} (+${avgRoi}%)
   `;
 
   // Milestone updates
@@ -654,10 +654,10 @@ function renderCarCards(cars) {
 
     const footerLeftHtml = isMember
       ? `<div class="proj-stat"><i class="fa-solid fa-boxes-stacked text-cyan"></i><span>${car.packName}</span></div>`
-      : `<div class="proj-stat" title="5-Year Horizon Projection (2031)"><i class="fa-solid fa-crystal-ball text-gold"></i><span>5-Yr: <strong>${formatMoney(getCarValue(car, "proj5Yr"))}</strong></span></div>`;
+      : `<div class="proj-stat" title="5-Year Horizon Projection (2031)"><i class="fa-solid fa-wand-magic-sparkles text-gold"></i><span>5-Yr: <strong>${formatMoney(getCarValue(car, "proj5Yr"))}</strong></span></div>`;
 
     html += `
-      <article class="diecast-card" data-id="${car.id}" onclick="openCarModal('${car.id}')" tabindex="0" role="button" aria-label="Inspect ${car.name}">
+      <article class="diecast-card" data-id="${car.id}" data-category="${car.category}" onclick="openCarModal('${car.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCarModal('${car.id}');}" tabindex="0" role="button" aria-label="Inspect ${car.name}">
         <!-- Top Blister Hang Card Art -->
         <div class="card-header-art">
           ${car.isCustom ? `
@@ -730,7 +730,7 @@ function renderCarTable(cars) {
     const photoNote = car.photoRef ? ` &bull; Photo #${car.photoRef}` : "";
 
     html += `
-      <tr>
+      <tr onclick="openCarModal('${car.id}')" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCarModal('${car.id}');}">
         <td>
           <div class="table-car-cell">
             <div class="table-mini-badge"><i class="fa-solid ${car.bodyType === "f1" ? "fa-flag-checkered" : (car.bodyType === "truck" ? "fa-truck-pickup" : "fa-car-side")}"></i></div>
@@ -758,7 +758,7 @@ function renderCarTable(cars) {
           <td class="table-num text-green">${formatMoney(getCarValue(car, "proj5Yr"))}</td>
         `}
         <td>
-          <button class="btn-table-inspect" onclick="openCarModal('${car.id}')">
+          <button class="btn-table-inspect" onclick="event.stopPropagation(); openCarModal('${car.id}')">
             <i class="fa-solid fa-magnifying-glass"></i> View
           </button>
         </td>
@@ -826,6 +826,7 @@ function processCollection() {
   });
 
   const sorted = sortCollection(filtered, currentSort);
+  lastDisplayedCars = sorted;
 
   // Render Views
   renderCarCards(sorted);
@@ -835,7 +836,7 @@ function processCollection() {
 }
 
 // Chart.js Appreciation Trajectory Visualizer
-function initChart() {
+function initChart(sourceCars) {
   const ctx = document.getElementById("appreciationChart");
   if (!ctx) return;
 
@@ -844,84 +845,95 @@ function initChart() {
     appreciationChartInstance.destroy();
   }
 
-  const allCars = getAllCars();
+  const chartCars = Array.isArray(sourceCars) ? sourceCars : lastDisplayedCars;
   const symbol = CURRENCIES[currentCurrency].symbol;
+  const isCompact = window.innerWidth < 640;
 
   if (currentChartView === "portfolio") {
-    // Overall Portfolio Curve
-    const totalCost = allCars.reduce((a, c) => a + getCarValue(c, "purchasePrice"), 0);
-    const totalMin = allCars.reduce((a, c) => a + getCarValue(c, "minResale"), 0);
-    const totalMax = allCars.reduce((a, c) => a + getCarValue(c, "maxResale"), 0);
+    // Overall / Filtered Portfolio Curve
+    const totalCost = chartCars.reduce((a, c) => a + getCarValue(c, "purchasePrice"), 0);
+    const totalMin = chartCars.reduce((a, c) => a + getCarValue(c, "minResale"), 0);
+    const totalMax = chartCars.reduce((a, c) => a + getCarValue(c, "maxResale"), 0);
     const totalAvg = (totalMin + totalMax) / 2;
-    const total3Yr = allCars.reduce((a, c) => a + getCarValue(c, "proj3Yr"), 0);
-    const total5Yr = allCars.reduce((a, c) => a + getCarValue(c, "proj5Yr"), 0);
+    const total3Yr = chartCars.reduce((a, c) => a + getCarValue(c, "proj3Yr"), 0);
+    const total5Yr = chartCars.reduce((a, c) => a + getCarValue(c, "proj5Yr"), 0);
 
     appreciationChartInstance = new Chart(ctx, {
       type: "line",
       data: {
-        labels: [
-          "Est. Retail Baseline", 
-          "Current Floor (Min)", 
-          "Current Median", 
-          "Current Peak (Max)", 
-          "3-Year Forecast (2029)", 
-          "5-Year Forecast (2031)"
-        ],
+        labels: isCompact
+          ? ["Retail", "Floor", "Median", "Peak", "2029", "2031"]
+          : [
+              "Est. Retail Baseline",
+              "Current Floor (Min)",
+              "Current Median",
+              "Current Peak (Max)",
+              "3-Yr Forecast (2029)",
+              "5-Yr Forecast (2031)"
+            ],
         datasets: [
           {
             label: `Portfolio Valuation (${currentCurrency})`,
             data: [totalCost, totalMin, totalAvg, totalMax, total3Yr, total5Yr],
-            borderColor: "#ff2800",
+            borderColor: "#ff4f24",
+            borderWidth: 2.5,
             backgroundColor: (context) => {
               const chart = context.chart;
               const { ctx, chartArea } = chart;
               if (!chartArea) return null;
               const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-              gradient.addColorStop(0, "rgba(255, 40, 0, 0.45)");
-              gradient.addColorStop(0.5, "rgba(255, 183, 3, 0.2)");
-              gradient.addColorStop(1, "rgba(0, 240, 255, 0.02)");
+              gradient.addColorStop(0, "rgba(255, 45, 22, 0.36)");
+              gradient.addColorStop(0.5, "rgba(245, 183, 39, 0.14)");
+              gradient.addColorStop(1, "rgba(34, 211, 238, 0.0)");
               return gradient;
             },
             fill: true,
             tension: 0.38,
-            pointBackgroundColor: ["#94a3b8", "#00f0ff", "#ffb703", "#ff2800", "#ffd000", "#10b981"],
-            pointBorderColor: "#ffffff",
-            pointBorderWidth: 2,
-            pointRadius: 6,
-            pointHoverRadius: 9
+            pointBackgroundColor: ["#94a3b8", "#22d3ee", "#f5b727", "#ff2d16", "#ffd24c", "#10b981"],
+            pointBorderColor: "#0e1420",
+            pointBorderWidth: 2.5,
+            pointRadius: isCompact ? 5 : 6,
+            pointHoverRadius: 9,
+            pointHoverBorderColor: "#ffffff",
+            pointHoverBorderWidth: 2
           }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: "rgba(10, 13, 20, 0.95)",
+            backgroundColor: "rgba(9, 13, 22, 0.96)",
             titleColor: "#f8fafc",
-            bodyColor: "#f8fafc",
-            borderColor: "rgba(255, 183, 3, 0.4)",
+            bodyColor: "#e2e8f0",
+            borderColor: "rgba(245, 183, 39, 0.38)",
             borderWidth: 1,
             padding: 12,
+            cornerRadius: 10,
+            titleFont: { family: "'Outfit', sans-serif", weight: "700", size: 12 },
+            bodyFont: { family: "'Space Grotesk', monospace", size: 12 },
             callbacks: {
               label: function (context) {
-                const val = context.parsed.y;
-                return ` Estimated Value: ${symbol}${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                return ` Estimated Value: ${formatMoney(context.parsed.y)}`;
               }
             }
           }
         },
         scales: {
           x: {
-            grid: { color: "rgba(255, 255, 255, 0.05)" },
-            ticks: { color: "#94a3b8", font: { family: "'Outfit', sans-serif", weight: '500' } }
+            grid: { color: "rgba(255, 255, 255, 0.04)", drawBorder: false },
+            border: { display: false },
+            ticks: { color: "#9aa7ba", font: { family: "'Outfit', sans-serif", weight: "500", size: isCompact ? 10 : 12 } }
           },
           y: {
-            grid: { color: "rgba(255, 255, 255, 0.05)" },
+            grid: { color: "rgba(255, 255, 255, 0.045)", drawBorder: false },
+            border: { display: false, dash: [4, 4] },
             ticks: {
-              color: "#94a3b8",
-              font: { family: "'Space Grotesk', monospace" },
+              color: "#64748b",
+              font: { family: "'Space Grotesk', monospace", size: 11 },
               callback: function (val) {
                 return `${symbol}${val.toLocaleString()}`;
               }
@@ -933,12 +945,15 @@ function initChart() {
 
   } else if (currentChartView === "topPerformers") {
     // Top 8 Performing Packages Comparison (exclude bundled pack members to avoid zeroes)
-    const topCars = [...allCars]
+    const topCars = [...chartCars]
       .filter(c => !c.isPackMember)
       .sort((a, b) => getCarValue(b, "maxResale") - getCarValue(a, "maxResale"))
       .slice(0, 8);
 
-    const labels = topCars.map(c => c.packLead ? c.packName : c.name);
+    const labels = topCars.map(c => {
+      const full = c.packLead ? c.packName : c.name;
+      return full.length > 20 ? full.slice(0, 18) + "…" : full;
+    });
     const purchaseData = topCars.map(c => getCarValue(c, "purchasePrice"));
     const minResaleData = topCars.map(c => getCarValue(c, "minResale"));
     const maxResaleData = topCars.map(c => getCarValue(c, "maxResale"));
@@ -952,26 +967,26 @@ function initChart() {
           {
             label: "Purchase Cost",
             data: purchaseData,
-            backgroundColor: "rgba(148, 163, 184, 0.4)",
-            borderRadius: 4
+            backgroundColor: "rgba(148, 163, 184, 0.38)",
+            borderRadius: 5
           },
           {
             label: "Min Resale",
             data: minResaleData,
-            backgroundColor: "rgba(0, 240, 255, 0.65)",
-            borderRadius: 4
+            backgroundColor: "rgba(34, 211, 238, 0.68)",
+            borderRadius: 5
           },
           {
             label: "Max Resale",
             data: maxResaleData,
-            backgroundColor: "rgba(255, 40, 0, 0.75)",
-            borderRadius: 4
+            backgroundColor: "rgba(255, 45, 22, 0.78)",
+            borderRadius: 5
           },
           {
             label: "5-Yr Projection",
             data: proj5Data,
-            backgroundColor: "rgba(255, 183, 3, 0.85)",
-            borderRadius: 4
+            backgroundColor: "rgba(245, 183, 39, 0.85)",
+            borderRadius: 5
           }
         ]
       },
@@ -982,12 +997,24 @@ function initChart() {
           legend: {
             display: true,
             position: "top",
-            labels: { color: "#cbd5e1", font: { family: "'Outfit', sans-serif" } }
+            align: "end",
+            labels: {
+              color: "#cbd5e1",
+              usePointStyle: true,
+              pointStyle: "circle",
+              boxWidth: 8,
+              padding: 14,
+              font: { family: "'Outfit', sans-serif", size: 11, weight: "600" }
+            }
           },
           tooltip: {
-            backgroundColor: "rgba(10, 13, 20, 0.95)",
-            borderColor: "rgba(255, 255, 255, 0.2)",
+            backgroundColor: "rgba(9, 13, 22, 0.96)",
+            borderColor: "rgba(255, 255, 255, 0.16)",
             borderWidth: 1,
+            padding: 11,
+            cornerRadius: 10,
+            titleFont: { family: "'Outfit', sans-serif", weight: "700" },
+            bodyFont: { family: "'Space Grotesk', monospace", size: 12 },
             callbacks: {
               label: function (context) {
                 return ` ${context.dataset.label}: ${formatMoney(context.parsed.y)}`;
@@ -997,20 +1024,22 @@ function initChart() {
         },
         scales: {
           x: {
-            grid: { color: "rgba(255, 255, 255, 0.05)" },
-            ticks: { 
-              color: "#94a3b8", 
-              font: { size: 10 },
-              maxRotation: 30,
-              minRotation: 20
+            grid: { display: false },
+            border: { display: false },
+            ticks: {
+              color: "#9aa7ba",
+              font: { family: "'Outfit', sans-serif", size: 10 },
+              maxRotation: 28,
+              minRotation: 15
             }
           },
           y: {
-            grid: { color: "rgba(255, 255, 255, 0.05)" },
+            grid: { color: "rgba(255, 255, 255, 0.045)" },
+            border: { display: false },
             ticks: {
-              color: "#94a3b8",
-              font: { family: "'Space Grotesk', monospace" },
-              callback: val => `${symbol}${val}`
+              color: "#64748b",
+              font: { family: "'Space Grotesk', monospace", size: 11 },
+              callback: val => `${symbol}${val.toLocaleString()}`
             }
           }
         }
@@ -1020,7 +1049,7 @@ function initChart() {
   } else if (currentChartView === "categories") {
     // Value Spread by Category
     const categoryTotals = {};
-    allCars.forEach(c => {
+    chartCars.forEach(c => {
       const avg = getCarAvgValue(c);
       categoryTotals[c.category] = (categoryTotals[c.category] || 0) + avg;
     });
@@ -1045,26 +1074,41 @@ function initChart() {
         datasets: [{
           data: dataValues,
           backgroundColor: [
-            "#00f0ff",
+            "#22d3ee",
             "#a855f7",
-            "#ff5500",
-            "#ffb703",
+            "#ff6210",
+            "#f5b727",
             "#10b981",
             "#f43f5e"
           ],
-          borderColor: "#111622",
-          borderWidth: 3
+          borderColor: "#0e1420",
+          borderWidth: 3,
+          hoverOffset: 8
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        cutout: "66%",
         plugins: {
           legend: {
-            position: "right",
-            labels: { color: "#cbd5e1", font: { family: "'Outfit', sans-serif" } }
+            position: isCompact ? "bottom" : "right",
+            labels: {
+              color: "#cbd5e1",
+              usePointStyle: true,
+              pointStyle: "circle",
+              boxWidth: 9,
+              padding: 14,
+              font: { family: "'Outfit', sans-serif", size: 12, weight: "500" }
+            }
           },
           tooltip: {
+            backgroundColor: "rgba(9, 13, 22, 0.96)",
+            borderColor: "rgba(255, 255, 255, 0.16)",
+            borderWidth: 1,
+            padding: 11,
+            cornerRadius: 10,
+            bodyFont: { family: "'Space Grotesk', monospace", size: 12 },
             callbacks: {
               label: function (ctx) {
                 return ` ${ctx.label}: ${formatMoney(ctx.parsed)}`;
@@ -1077,8 +1121,8 @@ function initChart() {
   }
 }
 
-function updateChart() {
-  initChart();
+function updateChart(sourceCars) {
+  initChart(sourceCars);
 }
 
 // Modal Inspection Handler
@@ -1138,18 +1182,26 @@ window.openCarModal = function (carId) {
             <span class="modal-stat-label">Unrealized Profit Margin:</span>
             <span class="modal-stat-val text-green">+${formatMoney(netGain)} (+${roi}%)</span>
           </div>
+          <div class="modal-range-meter">
+            <div class="modal-range-track"></div>
+            <div class="modal-range-labels">
+              <span>Floor ${formatMoney(minVal)}</span>
+              <span>Median ${formatMoney(avgVal)}</span>
+              <span>Peak ${formatMoney(maxVal)}</span>
+            </div>
+          </div>
         </div>
 
         <div class="modal-projections-table">
           <div class="proj-card">
             <div class="proj-title">3-Year Trajectory (2029)</div>
             <div class="proj-val text-gold">${formatMoney(getCarValue(car, "proj3Yr"))}</div>
-            <span style="font-size: 0.72rem; color: #10b981;">+${getRoiPercent(costVal, getCarValue(car, "proj3Yr"))}% ROI</span>
+            <span class="proj-roi">+${getRoiPercent(costVal, getCarValue(car, "proj3Yr"))}% ROI</span>
           </div>
           <div class="proj-card">
             <div class="proj-title">5-Year Trajectory (2031)</div>
             <div class="proj-val text-green">${formatMoney(getCarValue(car, "proj5Yr"))}</div>
-            <span style="font-size: 0.72rem; color: #10b981;">+${getRoiPercent(costVal, getCarValue(car, "proj5Yr"))}% ROI</span>
+            <span class="proj-roi">+${getRoiPercent(costVal, getCarValue(car, "proj5Yr"))}% ROI</span>
           </div>
         </div>
   `;
@@ -1160,7 +1212,7 @@ window.openCarModal = function (carId) {
       <div class="modal-chamber-stage">
         ${carSvg}
         <div class="modal-condition-tag">
-          <i class="fa-solid fa-seal-check"></i> ${car.condition}
+          <i class="fa-solid fa-circle-check"></i> ${car.condition}
         </div>
       </div>
 
@@ -1170,8 +1222,14 @@ window.openCarModal = function (carId) {
           <span class="category-tag-badge ${tagClass}">${car.series}</span>
           <h2 class="modal-model-title">${car.name}</h2>
           <div class="modal-series-sub">
-            ${diecastLabel} &bull; ${car.brand} &bull; Model Year ${car.year} &bull; ${car.color}${photoMeta}
+            ${diecastLabel} &bull; ${car.brand} &bull; Model Year ${car.year}${photoMeta}
           </div>
+        </div>
+
+        <div class="modal-specs-chips">
+          <span class="modal-spec-chip"><i class="fa-solid fa-palette"></i> <strong>${car.color}</strong></span>
+          <span class="modal-spec-chip"><i class="fa-solid fa-box-open"></i> <strong>${car.cardType}</strong></span>
+          ${car.rarity ? `<span class="modal-spec-chip"><i class="fa-solid fa-star text-gold"></i> <strong>${car.rarity}</strong></span>` : ""}
         </div>
 
         ${valuationBlock}
@@ -1279,10 +1337,12 @@ document.addEventListener("DOMContentLoaded", () => {
   // Search input
   const searchInput = document.getElementById("searchInput");
   const clearBtn = document.getElementById("clearSearchBtn");
+  const searchBox = searchInput.closest(".search-box");
 
   searchInput.addEventListener("input", (e) => {
     searchQuery = e.target.value;
-    clearBtn.style.display = searchQuery ? "block" : "none";
+    clearBtn.style.display = searchQuery ? "flex" : "none";
+    if (searchBox) searchBox.classList.toggle("has-value", Boolean(searchQuery));
     processCollection();
   });
 
@@ -1290,8 +1350,17 @@ document.addEventListener("DOMContentLoaded", () => {
     searchInput.value = "";
     searchQuery = "";
     clearBtn.style.display = "none";
+    if (searchBox) searchBox.classList.remove("has-value");
     processCollection();
   });
+
+  // Sticky Header elevation on scroll
+  const appHeader = document.getElementById("appHeader");
+  if (appHeader) {
+    const syncHeaderScroll = () => appHeader.classList.toggle("scrolled", window.scrollY > 12);
+    window.addEventListener("scroll", syncHeaderScroll, { passive: true });
+    syncHeaderScroll();
+  }
 
   // Category filter pills
   const filterPills = document.querySelectorAll(".filter-pill");
@@ -1501,6 +1570,7 @@ document.addEventListener("DOMContentLoaded", () => {
     searchInput.value = "";
     searchQuery = "";
     clearBtn.style.display = "none";
+    if (searchBox) searchBox.classList.remove("has-value");
     activeCategory = "all";
     filterPills.forEach(p => p.classList.remove("active"));
     document.querySelector('.filter-pill[data-category="all"]').classList.add("active");
@@ -1860,24 +1930,32 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Global ESC Key Close
+  // Global keyboard shortcuts (ESC closes modals, '/' focuses search)
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       closeModal();
       closeAddCarModal();
       closeAuthModal();
+    } else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+        e.preventDefault();
+        searchInput.focus();
+      }
     }
   });
 
   // Export Portfolio Data
   const exportBtn = document.getElementById("exportPortfolioBtn");
   if (exportBtn) {
-    exportBtn.addEventListener("click", exportVaultData);
+    exportBtn.addEventListener("click", () => {
+      exportVaultData();
+      showToast("Vault portfolio exported as JSON", "fa-file-arrow-down");
+    });
   }
 
   // Initialize
   initAuthEngine();
   processCollection();
-  initChart();
 });
 

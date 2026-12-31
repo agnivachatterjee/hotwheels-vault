@@ -30,25 +30,48 @@
   <div class="ambient-glow glow-gold"></div>
 
   <!-- Top Navigation Header -->
-  <header class="app-header">
+  <header class="app-header" id="appHeader">
     <div class="header-container">
-      <div class="brand-group">
-        <div class="flame-icon-badge">
-          <i class="fa-solid fa-fire-flame-curved"></i>
-        </div>
-        <div class="brand-text">
-          <div class="brand-title">
-            <span class="hw-red">HOT</span><span class="hw-gold">WHEELS</span>
-            <span class="badge-tag">VAULT EDITION</span>
+      <div class="header-top-row">
+        <a href="#top" class="brand-group" aria-label="Hot Wheels Vault Home">
+          <div class="flame-icon-badge" aria-hidden="true">
+            <i class="fa-solid fa-fire-flame-curved"></i>
           </div>
-          <div class="brand-subtitle">COLLECTOR DIECAST PORTFOLIO & RESALE ANALYTICS</div>
+          <div class="brand-text">
+            <div class="brand-title">
+              <span class="hw-red">HOT</span><span class="hw-gold">WHEELS</span>
+              <span class="badge-tag">VAULT</span>
+            </div>
+            <div class="brand-subtitle">Diecast Portfolio &amp; Resale Analytics</div>
+          </div>
+        </a>
+
+        <!-- Mobile-aligned Auth Slot (stays far right on desktop too) -->
+        <div id="authHeaderContainer" class="auth-header-container">
+          <button id="openAuthModalBtn" class="btn-auth-action" title="Sign In or Register with Cloud Vault">
+            <i class="fa-solid fa-user-astronaut"></i>
+            <span>Sign In</span>
+          </button>
+
+          <div id="userProfilePill" class="user-profile-pill" style="display: none;">
+            <div class="user-avatar" id="userAvatar">
+              <i class="fa-solid fa-user-check"></i>
+            </div>
+            <div class="user-info-text">
+              <span class="user-name" id="userDisplayName">Collector</span>
+              <span class="user-tier-badge" id="userTierBadge"><i class="fa-solid fa-cloud"></i> Cloud Vault</span>
+            </div>
+            <button id="logoutBtn" class="btn-logout" title="Sign Out of Cloud Vault" aria-label="Sign Out">
+              <i class="fa-solid fa-right-from-bracket"></i>
+            </button>
+          </div>
         </div>
       </div>
 
       <div class="header-actions">
         <!-- Currency Selector -->
         <div class="currency-selector" title="Select Display Currency">
-          <i class="fa-solid fa-coins"></i>
+          <i class="fa-solid fa-coins" aria-hidden="true"></i>
           <select id="currencySelect" aria-label="Select Currency">
             <option value="USD">USD ($)</option>
             <option value="EUR">EUR (€)</option>
@@ -59,53 +82,24 @@
           </select>
         </div>
 
-        <!-- Layout View Toggle -->
-        <div class="view-toggle" role="group" aria-label="View switch">
-          <button id="viewGridBtn" class="btn-toggle active" title="Blister Card Grid">
-            <i class="fa-solid fa-grip"></i>
-          </button>
-          <button id="viewTableBtn" class="btn-toggle" title="Portfolio Spec Sheet">
-            <i class="fa-solid fa-table-list"></i>
-          </button>
-        </div>
-
-        <!-- Quick Export -->
-        <button id="exportPortfolioBtn" class="btn-primary-action">
-          <i class="fa-solid fa-file-arrow-down"></i>
-          <span>Export Vault</span>
+        <!-- Secondary Export Action -->
+        <button id="exportPortfolioBtn" class="btn-export-action" title="Export Vault as JSON">
+          <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
+          <span>Export</span>
         </button>
 
-        <!-- Add New Car Button -->
+        <!-- Primary Add Car CTA -->
         <button id="openAddCarModalBtn" class="btn-add-car" title="Add New Hot Wheels Casting">
-          <i class="fa-solid fa-circle-plus"></i>
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
           <span>Add Car</span>
         </button>
 
-        <!-- User Authentication Header Container -->
-        <div id="authHeaderContainer" class="auth-header-container">
-          <button id="openAuthModalBtn" class="btn-auth-action" title="Sign In or Register with Cloud Vault">
-            <i class="fa-solid fa-user-astronaut"></i>
-            <span>Sign In</span>
-          </button>
-          
-          <div id="userProfilePill" class="user-profile-pill" style="display: none;">
-            <div class="user-avatar" id="userAvatar">
-              <i class="fa-solid fa-user-check"></i>
-            </div>
-            <div class="user-info-text">
-              <span class="user-name" id="userDisplayName">Collector</span>
-              <span class="user-tier-badge" id="userTierBadge"><i class="fa-solid fa-cloud"></i> Cloud Vault</span>
-            </div>
-            <button id="logoutBtn" class="btn-logout" title="Sign Out of Cloud Vault">
-              <i class="fa-solid fa-right-from-bracket"></i>
-            </button>
-          </div>
-        </div>
+        <span class="header-divider" aria-hidden="true"></span>
       </div>
     </div>
   </header>
 
-  <main class="main-container">
+  <main class="main-container" id="top">
     <!-- Live Portfolio KPI Metrics Bar -->
     <section class="kpi-section" aria-label="Portfolio Key Performance Indicators">
       <div class="kpi-grid">
@@ -166,7 +160,7 @@
             <span class="kpi-label">Median Vault Valuation</span>
             <div class="kpi-number text-gold" id="kpiAvgResale">$380.00</div>
             <div class="kpi-trend positive" id="kpiAvgRoi">
-              <i class="fa-solid fa-chart-line-up"></i> Net Gain: +$241.08 (+174%)
+              <i class="fa-solid fa-arrow-trend-up"></i> Net Gain: +$241.08 (+174%)
             </div>
           </div>
         </div>
@@ -233,14 +227,15 @@
       <div class="controls-card">
         <!-- Search Bar -->
         <div class="search-box">
-          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
           <input 
             type="text" 
             id="searchInput" 
-            placeholder="Search by car name, make (Ferrari, Toyota, Porsche...), brand (Majorette), 5-pack, series, or year..." 
+            placeholder="Search car name, make (Ferrari, Toyota, Porsche...), Majorette, 5-pack, series, or year..." 
             aria-label="Search Hot Wheels Collection"
           >
-          <button id="clearSearchBtn" class="clear-search-btn" title="Clear Search">
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
+          <button id="clearSearchBtn" class="clear-search-btn" title="Clear Search" aria-label="Clear search">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
@@ -270,25 +265,37 @@
           </button>
         </div>
 
-        <!-- Sorter Dropdown & Result Count -->
+        <!-- Sorter Dropdown, View Toggle & Result Count -->
         <div class="sorting-row">
           <div class="result-feedback">
-            Showing <strong id="displayedCount">86</strong> of <span id="totalCount">86</span> Diecast Vehicles
+            Showing <strong id="displayedCount">86</strong> of <span id="totalCount">86</span> diecast vehicles
           </div>
 
-          <div class="sort-controls">
-            <label for="sortSelect"><i class="fa-solid fa-arrow-down-short-wide"></i> Sort By:</label>
-            <select id="sortSelect" aria-label="Sort Collection">
-              <option value="maxResale-desc">Highest Max Resale Value</option>
-              <option value="minResale-desc">Highest Min Resale Value</option>
-              <option value="roi-desc">Highest Appreciation % (ROI)</option>
-              <option value="proj5Yr-desc">Highest 5-Year Projection</option>
-              <option value="name-asc">Alphabetical (A &rarr; Z)</option>
-              <option value="name-desc">Alphabetical (Z &rarr; A)</option>
-              <option value="year-desc">Model Year (Newest First)</option>
-              <option value="year-asc">Model Year (Oldest First)</option>
-              <option value="minResale-asc">Lowest Resale Entry</option>
-            </select>
+          <div class="toolbar-right-group">
+            <div class="sort-controls">
+              <label for="sortSelect"><i class="fa-solid fa-arrow-down-short-wide" aria-hidden="true"></i> <span>Sort</span></label>
+              <select id="sortSelect" aria-label="Sort Collection">
+                <option value="maxResale-desc">Highest Max Resale Value</option>
+                <option value="minResale-desc">Highest Min Resale Value</option>
+                <option value="roi-desc">Highest Appreciation % (ROI)</option>
+                <option value="proj5Yr-desc">Highest 5-Year Projection</option>
+                <option value="name-asc">Alphabetical (A &rarr; Z)</option>
+                <option value="name-desc">Alphabetical (Z &rarr; A)</option>
+                <option value="year-desc">Model Year (Newest First)</option>
+                <option value="year-asc">Model Year (Oldest First)</option>
+                <option value="minResale-asc">Lowest Resale Entry</option>
+              </select>
+            </div>
+
+            <!-- Layout View Toggle (placed beside the collection it controls) -->
+            <div class="view-toggle" role="group" aria-label="View switch">
+              <button id="viewGridBtn" class="btn-toggle active" title="Blister Card Grid" aria-label="Grid view">
+                <i class="fa-solid fa-grip" aria-hidden="true"></i>
+              </button>
+              <button id="viewTableBtn" class="btn-toggle" title="Portfolio Spec Sheet" aria-label="Table view">
+                <i class="fa-solid fa-table-list" aria-hidden="true"></i>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -331,7 +338,7 @@
     <div id="noResultsMsg" class="no-results" style="display: none;">
       <div class="no-results-icon"><i class="fa-solid fa-magnifying-glass-chart"></i></div>
       <h3>No matching Hot Wheels found</h3>
-      <p>Try searching for a different car model, make (e.g., Porsche, Honda, Dodge), or reset your filter filters.</p>
+      <p>Try searching for a different car model, make (e.g., Porsche, Honda, Dodge), or reset your active filters.</p>
       <button id="resetSearchBtn" class="btn-reset">Reset All Filters</button>
     </div>
   </main>
